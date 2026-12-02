@@ -123,6 +123,10 @@
           <label class="block text-xs font-semibold text-slate-600 mb-1">כותרת</label>
           <input id="modalTitle" type="text" class="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
         </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">פירוט והערות</label>
+          <textarea id="modalDescription" rows="3" placeholder="הוסף פירוט, רקע או שלבים נוספים למשימה..." class="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-y"></textarea>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">רמת דחיפות</label>
@@ -620,6 +624,7 @@
             <div class="min-w-0">
               <div class="text-[11px] text-slate-400 truncate">${escapeHtml(getPathLabel(n))}</div>
               <div class="text-sm font-bold text-slate-900 line-through">${escapeHtml(n.title)}</div>
+              ${n.description ? `<p class="text-xs text-slate-500 mt-1 line-clamp-2 whitespace-pre-line">${escapeHtml(n.description)}</p>` : ''}
               <div class="flex items-center gap-2 flex-wrap mt-1.5">
                 <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-700">✓ בוצע${compDate ? ' ב-' + compDate : ''}</span>
                 <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${urg.badge}">${urg.label}</span>
@@ -656,6 +661,7 @@
                   <span class="text-[11px] font-semibold text-slate-400">${LEVEL_NAMES[node.level]}</span>
                   <span class="text-sm font-semibold text-slate-900 ${node.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(node.title)}</span>
                 </div>
+                ${node.description ? `<p class="text-xs text-slate-500 mt-1 line-clamp-2 whitespace-pre-line">${escapeHtml(node.description)}</p>` : ''}
                 <div class="flex items-center gap-2 flex-wrap mt-1.5">
                   <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${urg.badge}">${urg.label}</span>
                   ${due ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${due.cls}">📅 ${due.label}</span>` : ''}
@@ -711,6 +717,7 @@
                       <div class="min-w-0">
                         ${path ? `<div class="text-[11px] text-slate-400 truncate">${escapeHtml(path)}</div>` : ''}
                         <div class="text-sm font-bold text-slate-900">${escapeHtml(n.title)}</div>
+                        ${n.description ? `<p class="text-xs text-slate-500 mt-1 line-clamp-2 whitespace-pre-line">${escapeHtml(n.description)}</p>` : ''}
                         <div class="flex items-center gap-2 flex-wrap mt-1.5">
                           <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${urg.badge}">${urg.label}</span>
                           ${due ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${due.cls}">📅 ${due.label}</span>` : ''}
@@ -752,6 +759,7 @@
                   <span class="text-[11px] font-semibold text-slate-400">${LEVEL_NAMES[n.level]}</span>
                   <span class="text-sm font-bold text-slate-900 ${n.completed ? 'line-through' : ''}">${escapeHtml(n.title)}</span>
                 </div>
+                ${n.description ? `<p class="text-xs text-slate-500 mt-1 line-clamp-2 whitespace-pre-line">${escapeHtml(n.description)}</p>` : ''}
                 <div class="flex items-center gap-2 flex-wrap mt-1.5">
                   <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${urg.badge}">${urg.label}</span>
                   ${due ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${due.cls}">📅 ${due.label}</span>` : ''}
@@ -927,6 +935,7 @@
       editingNodeId = id;
       document.getElementById('modalLevelBadge').textContent = LEVEL_NAMES[node.level];
       document.getElementById('modalTitle').value = node.title;
+      document.getElementById('modalDescription').value = node.description || '';
       document.getElementById('modalUrgency').value = node.urgency || 'medium';
       document.getElementById('modalDueDate').value = node.dueDate || '';
       document.getElementById('modalReminderTime').value = node.reminderTime || '';
@@ -978,6 +987,7 @@
       const t = document.getElementById('modalTitle').value.trim();
       if (!t) { showToast('נא להזין כותרת', 'error'); return; }
       node.title = t;
+      node.description = document.getElementById('modalDescription').value.trim();
       node.urgency = document.getElementById('modalUrgency').value;
       node.dueDate = document.getElementById('modalDueDate').value;
       node.reminderTime = document.getElementById('modalReminderTime').value;
@@ -1320,6 +1330,7 @@
     parentId: t.parentId ? String(t.parentId) : null,
     level: Number(t.level) || 1,
     title: String(t.title || ''),
+    description: String(t.description || ''),
     urgency: String(t.urgency || 'medium'),
     dueDate: t.dueDate ? String(t.dueDate).slice(0, 10) : '',
     reminderTime: String(t.reminderTime || ''),
@@ -1336,10 +1347,10 @@ function doPost(e) {
   const data = JSON.parse(e.postData.contents);
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (data.nodes) {
-    const tRows = [['id','parentId','level','title','urgency','dueDate','reminderTime','assigneeId','completed','completedAt','expanded']];
+    const tRows = [['id','parentId','level','title','description','urgency','dueDate','reminderTime','assigneeId','completed','completedAt','expanded']];
     const cRows = [['id','taskId','author','text','createdAt']];
     data.nodes.forEach(n => {
-      tRows.push([n.id, n.parentId || '', n.level, n.title, n.urgency, n.dueDate || '', n.reminderTime || '', n.assigneeId || 'me', !!n.completed, n.completedAt || '', !!n.expanded]);
+      tRows.push([n.id, n.parentId || '', n.level, n.title, n.description || '', n.urgency, n.dueDate || '', n.reminderTime || '', n.assigneeId || 'me', !!n.completed, n.completedAt || '', !!n.expanded]);
       (n.comments || []).forEach(c => cRows.push([c.id, n.id, c.author, c.text, c.createdAt]));
     });
     writeRows(ss.getSheetByName('Tasks'), tRows);
