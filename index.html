@@ -268,10 +268,10 @@
         </div>
       </div>
       <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-        <button id="pullFromSheetsBtn" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold">טען מהגיליון עכשיו</button>
+        <button id="pullFromSheetsBtn" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-xs font-semibold">התחבר וטען מהגיליון</button>
         <div class="flex gap-2">
           <button id="disconnectSheetsBtn" class="px-3 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold">נתק</button>
-          <button id="saveSheetsUrlBtn" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-xs font-semibold">שמור וסנכרן</button>
+          <button id="saveSheetsUrlBtn" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold">שמור כתובת ודחוף לגיליון</button>
         </div>
       </div>
     </div>
@@ -1392,6 +1392,22 @@ function writeRows(sheet, rows) {
     }
 
     let syncTimer = null;
+    let isPushing = false;
+    let isPulling = false;
+    let lastPullTime = 0;
+
+    function isUserEditing() {
+      const modals = ['nodeModal', 'peopleModal', 'syncModal', 'confirmModal'];
+      const anyModalOpen = modals.some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      });
+      if (anyModalOpen) return true;
+      const active = document.activeElement;
+      if (active && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) return true;
+      return false;
+    }
+
     const origSaveState = saveState;
     saveState = function() {
       origSaveState();
@@ -1399,11 +1415,12 @@ function writeRows(sheet, rows) {
       if (!url) return;
       setSyncDot('syncing');
       clearTimeout(syncTimer);
-      syncTimer = setTimeout(() => pushToSheets(url, true), 700);
+      syncTimer = setTimeout(() => { syncTimer = null; pushToSheets(url, true); }, 700);
     };
 
     async function pushToSheets(url, silent = false) {
       try {
+        isPushing = true;
         setSyncDot('syncing');
         const res = await fetch(url, {
           method: 'POST',
@@ -1413,6 +1430,7 @@ function writeRows(sheet, rows) {
         const data = await res.json();
         if (data && data.ok) {
           setSyncDot('synced');
+          lastPullTime = Date.now();
           if (!silent) showToast('הנתונים נשמרו ב-Google Sheets', 'success');
         } else {
           setSyncDot('error');
@@ -1421,19 +1439,32 @@ function writeRows(sheet, rows) {
       } catch (e) {
         setSyncDot('error');
         if (!silent) showToast('לא ניתן להתחבר לכתובת הגיליון', 'error');
+      } finally {
+        isPushing = false;
       }
     }
 
     async function pullFromSheets(url, silent = false) {
+      if (isPulling || isPushing || syncTimer) return;
       try {
+        isPulling = true;
         setSyncDot('syncing');
         const res = await fetch(url);
         const data = await res.json();
         if (data && data.ok && Array.isArray(data.nodes)) {
-          if (data.nodes.length) state.nodes = data.nodes;
-          if (Array.isArray(data.people) && data.people.length) state.people = data.people;
-          origSaveState();
-          render();
+          if (silent && isUserEditing()) {
+            setSyncDot('synced');
+            return;
+          }
+          const nodesChanged = data.nodes.length && JSON.stringify(data.nodes) !== JSON.stringify(state.nodes);
+          const peopleChanged = Array.isArray(data.people) && data.people.length && JSON.stringify(data.people) !== JSON.stringify(state.people);
+          if (nodesChanged) state.nodes = data.nodes;
+          if (peopleChanged) state.people = data.people;
+          if (nodesChanged || peopleChanged) {
+            origSaveState();
+            render();
+          }
+          lastPullTime = Date.now();
           setSyncDot('synced');
           if (!silent) showToast('הנתונים נטענו מ-Google Sheets', 'success');
         } else {
@@ -1443,8 +1474,24 @@ function writeRows(sheet, rows) {
       } catch (e) {
         setSyncDot('error');
         if (!silent) showToast('שגיאה בטעינה מ-Google Sheets', 'error');
+      } finally {
+        isPulling = false;
       }
     }
+
+    function autoRefreshIfNeeded() {
+      const url = getSheetsUrl();
+      if (!url || document.visibilityState !== 'visible') return;
+      if (isUserEditing() || isPushing || syncTimer || isPulling) return;
+      if (Date.now() - lastPullTime < 8000) return;
+      pullFromSheets(url, true);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') autoRefreshIfNeeded();
+    });
+    window.addEventListener('focus', autoRefreshIfNeeded);
+    setInterval(autoRefreshIfNeeded, 30000);
 
     document.getElementById('openSyncBtn').addEventListener('click', () => {
       document.getElementById('appsScriptCode').value = APPS_SCRIPT_CODE;
@@ -1468,12 +1515,18 @@ function writeRows(sheet, rows) {
       try { localStorage.setItem(SHEETS_URL_KEY, url); } catch (e) {}
       const m = document.getElementById('syncModal');
       m.classList.add('hidden'); m.classList.remove('flex');
-      pushToSheets(url, false);
+      if (state.nodes.length === 0) {
+        pullFromSheets(url, false);
+      } else {
+        pushToSheets(url, false);
+      }
     });
     document.getElementById('pullFromSheetsBtn').addEventListener('click', () => {
       const url = document.getElementById('sheetsUrlInput').value.trim() || getSheetsUrl();
       if (!url) { showToast('נא להדביק כתובת Web App קודם', 'error'); return; }
       try { localStorage.setItem(SHEETS_URL_KEY, url); } catch (e) {}
+      const m = document.getElementById('syncModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
       pullFromSheets(url, false);
     });
     document.getElementById('disconnectSheetsBtn').addEventListener('click', () => {
