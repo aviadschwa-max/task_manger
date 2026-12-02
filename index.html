@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskFlow — ניהול משימות ב-4 רמות</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Heebo', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="תפריט פרויקטים">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-extrabold text-lg shrink-0">4</div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate leading-tight">ניהול משימות ב-4 רמות</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">פרויקט ← תת-פרויקט ← משימה ← תת-משימה</p>
+        </div>
+      </div>
+
+      <!-- View Switcher -->
+      <nav class="flex items-center bg-slate-100 p-1 rounded-xl gap-1">
+        <button data-view="tree" class="view-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap">
+          עץ פרויקטים
+        </button>
+        <button data-view="urgent" class="view-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-1.5">
+          <span>דחופים וקרובים</span>
+          <span id="urgentBadge" class="px-1.5 py-0.5 text-xs rounded-full bg-rose-100 text-rose-700 font-bold">0</span>
+        </button>
+        <button data-view="people" class="view-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap">
+          אנשים ושיוך
+        </button>
+      </nav>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center gap-2 shrink-0">
+
+        <button id="openSyncBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition-colors">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span class="hidden sm:inline">סנכרון Sheets</span>
+        </button>
+        <button id="notifyPermBtn" title="הפעל התראות דפדפן" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors relative">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+        </button>
+        <button id="exportJsonBtn" title="ייצוא גיבוי JSON" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 max-w-7xl w-full mx-auto flex relative">
+
+    <!-- Sidebar (Projects & Sub-projects: Levels 1 & 2) -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 right-0 z-20 w-72 bg-white border-l border-slate-200 flex flex-col transform translate-x-full lg:translate-x-0 transition-transform duration-200 pt-16 lg:pt-0">
+      <div class="p-3.5 border-b border-slate-100 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">פרויקטים</span>
+          <button id="addRootProjectBtn" class="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1">
+            <span>+ פרויקט חדש</span>
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="setAllProjectsExpanded(false)" class="flex-1 py-1 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 transition-colors">צמצם לראשיים</button>
+          <button onclick="setAllProjectsExpanded(true)" class="flex-1 py-1 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 transition-colors">הרחב הכל</button>
+        </div>
+      </div>
+      <div id="sidebarTree" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-1"></div>
+      <div class="p-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-xs text-slate-500">
+        <button id="managePeopleBtn" class="hover:text-slate-800 font-medium flex items-center gap-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span>ניהול אנשים (<span id="peopleCount">0</span>)</span>
+        </button>
+        <button id="clearAllBtn" class="text-rose-600 hover:text-rose-700 font-medium">נקה הכל</button>
+      </div>
+    </aside>
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/30 z-10 hidden lg:hidden"></div>
+
+    <!-- Main Content Area -->
+    <main id="mainContent" class="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto custom-scroll"></main>
+  </div>
+
+  <!-- Task Edit / Details / Comments Modal -->
+  <div id="nodeModal" class="fixed inset-0 bg-slate-900/40 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span id="modalLevelBadge" class="px-2 py-0.5 text-xs font-bold rounded-md bg-blue-50 text-blue-700">רמה</span>
+          <h3 class="font-bold text-slate-900">פרטי פריט ותגובות</h3>
+        </div>
+        <button id="closeNodeModal" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">כותרת</label>
+          <input id="modalTitle" type="text" class="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">רמת דחיפות</label>
+            <select id="modalUrgency" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="high">גבוהה / דחוף</option>
+              <option value="medium">בינונית</option>
+              <option value="low">נמוכה</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">תאריך יעד</label>
+            <input id="modalDueDate" type="date" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">שעת תזכורת</label>
+            <input id="modalReminderTime" type="time" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">שיוך לאדם</label>
+          <select id="modalAssignee" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+        </div>
+
+        <!-- Copy Reminder for WhatsApp / Telegram -->
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+          <span class="text-xs text-slate-500">תזכורת מהירה (הכנה לבוט):</span>
+          <button id="copyReminderBtn" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold transition-colors">
+            העתק הודעה לווטסאפ / טלגרם
+          </button>
+        </div>
+
+        <!-- Comments Section (Prep for multi-user completion feedback) -->
+        <div class="pt-3 border-t border-slate-100">
+          <h4 class="text-xs font-bold text-slate-700 mb-2">תגובות ועדכוני ביצוע</h4>
+          <div id="modalCommentsList" class="space-y-2 max-h-40 overflow-y-auto custom-scroll mb-3"></div>
+          <div class="flex gap-2">
+            <select id="commentAuthorSelect" class="px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs"></select>
+            <input id="commentInput" type="text" placeholder="הוסף תגובה או עדכון סיום..." class="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <button id="addCommentBtn" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">שלח</button>
+          </div>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+        <button id="deleteNodeBtn" class="px-3 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold">מחק פריט</button>
+        <div class="flex gap-2">
+          <button id="cancelNodeModal" class="px-4 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200 text-xs font-semibold">ביטול</button>
+          <button id="saveNodeModal" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-xs font-semibold">שמור שינויים</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import Structure Modal -->
+  <div id="importModal" class="fixed inset-0 bg-slate-900/40 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900">ייבוא מבנה קיים מקובץ או טקסט</h3>
+        <button id="closeImportModal" class="p-1 text-slate-400 hover:text-slate-600">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          ניתן להעלות קובץ <code>.txt</code>, <code>.md</code>, <code>.csv</code> או <code>.json</code> — או להדביק כאן רשימה מדורגת (כותרות <code>#</code> / <code>##</code> או הזחה עם רווחים / Tab / מקפים). המערכת תזהה אוטומטית עד 4 רמות.
+        </p>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">בחר קובץ מהמחשב</label>
+          <input id="importFileInput" type="file" accept=".txt,.md,.csv,.json" class="block w-full text-xs text-slate-500 file:ml-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">או הדבק טקסט כאן</label>
+          <textarea id="importTextArea" rows="7" placeholder="# פרויקט שיפוץ&#10;## מטבח&#10;- מדידת ארונות&#10;  - הזמנת איש מקצוע&#10;## סלון&#10;- בחירת תאורה" class="w-full p-3 rounded-xl border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+        <div id="importPreview" class="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl hidden"></div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+        <button id="cancelImportBtn" class="px-4 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200 text-xs font-semibold">ביטול</button>
+        <div class="flex gap-2">
+          <button id="importAppendBtn" class="px-4 py-1.5 rounded-lg bg-slate-800 text-white hover:bg-slate-900 text-xs font-semibold">הוסף למבנה הקיים</button>
+          <button id="importReplaceBtn" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-xs font-semibold">החלף הכל במבנה החדש</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- People Management Modal -->
+  <div id="peopleModal" class="fixed inset-0 bg-slate-900/40 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900">ניהול אנשים לשיוך משימות</h3>
+        <button id="closePeopleModal" class="p-1 text-slate-400 hover:text-slate-600">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="flex gap-2">
+          <input id="newPersonName" type="text" placeholder="שם מלא (למשל: דניאל)" class="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <input id="newPersonContact" type="text" placeholder="טלפון / טלגרם (אופציונלי)" class="w-40 px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <button id="addPersonBtn" class="px-3 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">הוסף</button>
+        </div>
+        <div id="peopleList" class="space-y-2 max-h-60 overflow-y-auto custom-scroll"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Clear Modal -->
+  <div id="confirmModal" class="fixed inset-0 bg-slate-900/40 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <h3 class="font-bold text-slate-900">איפוס כל הנתונים?</h3>
+      <p class="text-sm text-slate-600">פעולה זו תמחק את כל הפרויקטים והמשימות השמורים בדפדפן. מומלץ לייצא גיבוי JSON לפני כן.</p>
+      <div class="flex justify-end gap-2">
+        <button id="cancelConfirmBtn" class="px-4 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-semibold">ביטול</button>
+        <button id="doClearBtn" class="px-4 py-1.5 rounded-lg bg-rose-600 text-white hover:bg-rose-700 text-xs font-semibold">כן, נקה הכל</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Sheets Sync Modal -->
+  <div id="syncModal" class="fixed inset-0 bg-slate-900/40 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900">חיבור וסנכרון מול Google Sheets</h3>
+        <button id="closeSyncModal" class="p-1 text-slate-400 hover:text-slate-600">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4 text-xs text-slate-600">
+        <div class="bg-blue-50 border border-blue-100 rounded-xl p-3 text-blue-900 space-y-1">
+          <div class="font-bold">הגדרת החיבור לגיליון (חד-פעמי לכל מכשיר):</div>
+          <div>1. ודא שבגיליון Google Sheets שלך מוגדר קוד ה-Apps Script המעודכן (תומך ב-<code>doGet</code> ו-<code>doPost</code>) ופרוס כ-Web App (גישה: <em>כל אחד</em>).</div>
+          <div>2. הדבק למטה את כתובת ה-Web App ולחץ <strong>טען מהגיליון עכשיו</strong>.</div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-bold text-slate-800">קוד Apps Script תואם (Code.gs):</span>
+            <button id="copyAppsScriptBtn" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800">העתק קוד</button>
+          </div>
+          <textarea id="appsScriptCode" readonly rows="6" dir="ltr" class="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-mono text-[11px] text-slate-700 focus:outline-none"></textarea>
+        </div>
+
+        <div class="pt-2 border-t border-slate-100 space-y-2">
+          <label class="block font-bold text-slate-800">כתובת ה-Web App של Google Apps Script:</label>
+          <input id="sheetsUrlInput" type="url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <button id="pullFromSheetsBtn" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-semibold">טען מהגיליון עכשיו</button>
+        <div class="flex gap-2">
+          <button id="disconnectSheetsBtn" class="px-3 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold">נתק</button>
+          <button id="saveSheetsUrlBtn" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-xs font-semibold">שמור וסנכרן</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    const STORAGE_KEY = 'taskflow_4level_github_v1';
+    const LEVEL_NAMES = { 1: 'פרויקט ראשי', 2: 'תת-פרויקט', 3: 'משימה', 4: 'תת-משימה' };
+    const URGENCY_META = {
+      high:   { label: 'גבוהה', badge: 'bg-rose-100 text-rose-700 border-rose-200', dot: 'bg-rose-500', weight: 3 },
+      medium: { label: 'בינונית', badge: 'bg-amber-100 text-amber-800 border-amber-200', dot: 'bg-amber-500', weight: 2 },
+      low:    { label: 'נמוכה', badge: 'bg-slate-100 text-slate-600 border-slate-200', dot: 'bg-slate-400', weight: 1 }
+    };
+
+    const uid = () => 'id_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+    const todayISO = () => new Date().toISOString().slice(0, 10);
+    const addDaysISO = (days) => {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      return d.toISOString().slice(0, 10);
+    };
+
+    function createStarterData() {
+      return {
+        people: [
+          { id: 'me', name: 'אני', contact: '' }
+        ],
+        selectedProjectId: null,
+        activeView: 'tree',
+        selectedPersonFilter: 'all',
+        completedFilter: 'all',
+        nodes: []
+      };
+    }
+
+    let state = loadState();
+    let editingNodeId = null;
+    let notifiedKeys = new Set();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.nodes)) return parsed;
+        }
+      } catch (e) {}
+      return createStarterData();
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = type === 'error' ? 'bg-rose-600 text-white' : type === 'success' ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white';
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium ${colors} transition-opacity duration-300`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.classList.add('opacity-0'); setTimeout(() => el.remove(), 300); }, 3200);
+    }
+
+    function getChildren(parentId) {
+      return state.nodes.filter(n => n.parentId === parentId);
+    }
+
+    function getDescendantsIds(rootId) {
+      const ids = [rootId];
+      const queue = [rootId];
+      while (queue.length) {
+        const curr = queue.shift();
+        const children = getChildren(curr);
+        children.forEach(c => { ids.push(c.id); queue.push(c.id); });
+      }
+      return ids;
+    }
+
+    function getPathLabel(node) {
+      const parts = [];
+      let curr = node;
+      while (curr && curr.parentId) {
+        const parent = state.nodes.find(n => n.id === curr.parentId);
+        if (parent) { parts.unshift(parent.title); curr = parent; } else break;
+      }
+      return parts.join(' ← ');
+    }
+
+    function getPersonName(id) {
+      const p = state.people.find(x => x.id === id);
+      return p ? p.name : 'לא משויך';
+    }
+
+    function getDueStatus(dueDate) {
+      if (!dueDate) return null;
+      const now = new Date();
+      const todayStr = todayISO();
+      const tomorrowStr = addDaysISO(1);
+      const dayAfterStr = addDaysISO(2);
+      if (dueDate < todayStr) return { type: 'overdue', label: 'באיחור', cls: 'bg-rose-100 text-rose-700' };
+      if (dueDate === todayStr) return { type: 'today', label: 'היום', cls: 'bg-orange-100 text-orange-800' };
+      if (dueDate === tomorrowStr) return { type: 'soon', label: 'מחר', cls: 'bg-amber-100 text-amber-800' };
+      if (dueDate <= dayAfterStr) return { type: 'soon', label: 'בעוד יומיים', cls: 'bg-amber-50 text-amber-700' };
+      return { type: 'later', label: dueDate, cls: 'bg-slate-100 text-slate-600' };
+    }
+
+    function getUrgentAndUpcomingNodes() {
+      return state.nodes.filter(n => {
+        if (n.completed) return false;
+        const due = getDueStatus(n.dueDate);
+        const isUpcoming = due && (due.type === 'overdue' || due.type === 'today' || due.type === 'soon');
+        const isHigh = n.urgency === 'high';
+        return isHigh || isUpcoming;
+      }).sort((a, b) => {
+        const dA = a.dueDate || '9999-12-31';
+        const dB = b.dueDate || '9999-12-31';
+        if (dA !== dB) return dA.localeCompare(dB);
+        return URGENCY_META[b.urgency].weight - URGENCY_META[a.urgency].weight;
+      });
+    }
+
+    function isWithinDays(isoStr, days) {
+      if (!isoStr) return false;
+      const dt = new Date(isoStr);
+      if (isNaN(dt.getTime())) return false;
+      const diffMs = Date.now() - dt.getTime();
+      return diffMs >= 0 && diffMs <= days * 24 * 60 * 60 * 1000;
+    }
+
+    function matchesCompletionFilter(node, filter) {
+      if (!filter || filter === 'all') return true;
+      if (filter === 'active') return !node.completed;
+      if (filter === 'active_and_7d') return !node.completed || isWithinDays(node.completedAt, 7);
+      if (filter === 'only_7d') return node.completed && isWithinDays(node.completedAt, 7);
+      if (filter === 'only_30d') return node.completed && isWithinDays(node.completedAt, 30);
+      if (filter === 'only_all') return !!node.completed;
+      return true;
+    }
+
+    function completionFilterSelectHtml() {
+      const f = state.completedFilter || 'all';
+      return `
+        <select onchange="setCompletedFilter(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="all" ${f === 'all' ? 'selected' : ''}>הצג הכל (פעילות + שבוצעו)</option>
+          <option value="active" ${f === 'active' ? 'selected' : ''}>הסתר משימות שבוצעו</option>
+          <option value="active_and_7d" ${f === 'active_and_7d' ? 'selected' : ''}>פעילות + בוצעו השבוע (7 ימים)</option>
+          <option value="only_7d" ${f === 'only_7d' ? 'selected' : ''}>רק שבוצעו בשבוע האחרון</option>
+          <option value="only_30d" ${f === 'only_30d' ? 'selected' : ''}>רק שבוצעו ב-30 ימים אחרונים</option>
+          <option value="only_all" ${f === 'only_all' ? 'selected' : ''}>רק כל המשימות שבוצעו</option>
+        </select>
+      `;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    /* ---------------- RENDERING ---------------- */
+    function render() {
+      // Update View Tabs
+      document.querySelectorAll('.view-tab').forEach(btn => {
+        const active = btn.dataset.view === state.activeView;
+        btn.className = `view-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-1.5 ${active ? 'bg-white text-blue-700 shadow-sm font-bold' : 'text-slate-600 hover:text-slate-900'}`;
+      });
+
+      const urgentList = getUrgentAndUpcomingNodes();
+      document.getElementById('urgentBadge').textContent = urgentList.length;
+      document.getElementById('peopleCount').textContent = state.people.length;
+
+      renderSidebar();
+      renderMain(urgentList);
+    }
+
+    function renderSidebar() {
+      const container = document.getElementById('sidebarTree');
+      const level1 = state.nodes.filter(n => n.level === 1);
+      if (!level1.length) {
+        container.innerHTML = `<div class="text-xs text-slate-400 text-center py-8">אין פרויקטים עדיין. לחץ על "+ פרויקט חדש" או ייבא קובץ.</div>`;
+        return;
+      }
+
+      let html = '';
+      level1.forEach(proj => {
+        const isSelected = state.selectedProjectId === proj.id && state.activeView === 'tree';
+        const subProjects = getChildren(proj.id).filter(n => n.level === 2);
+        const directTasksCount = state.nodes.filter(n => getDescendantsIds(proj.id).includes(n.id) && n.level >= 3 && !n.completed).length;
+
+        html += `
+          <div class="space-y-0.5">
+            <div class="group flex items-center justify-between px-2 py-2 rounded-xl cursor-pointer transition-colors ${isSelected ? 'bg-blue-50 text-blue-800 font-semibold' : 'hover:bg-slate-50 text-slate-700'}" data-select-node="${proj.id}">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${subProjects.length ? `<button type="button" onclick="event.stopPropagation(); toggleExpand('${proj.id}')" class="w-5 h-5 flex items-center justify-center rounded hover:bg-slate-200/70 text-slate-400 text-xs shrink-0">${proj.expanded ? '▾' : '◂'}</button>` : `<span class="w-5 shrink-0"></span>`}
+                <span class="w-2 h-2 rounded-full ${URGENCY_META[proj.urgency].dot} shrink-0"></span>
+                <span class="text-sm truncate">${escapeHtml(proj.title)}</span>
+              </div>
+              <span class="text-xs text-slate-400 shrink-0">${directTasksCount}</span>
+            </div>
+        `;
+
+        if (proj.expanded) {
+          subProjects.forEach(sp => {
+            const isSpSelected = state.selectedProjectId === sp.id && state.activeView === 'tree';
+            const spTasksCount = state.nodes.filter(n => getDescendantsIds(sp.id).includes(n.id) && n.level >= 3 && !n.completed).length;
+            html += `
+              <div class="flex items-center justify-between pr-6 pl-2.5 py-1.5 rounded-lg cursor-pointer text-xs transition-colors ${isSpSelected ? 'bg-blue-50 text-blue-700 font-semibold' : 'hover:bg-slate-50 text-slate-600'}" data-select-node="${sp.id}">
+                <span class="truncate">↳ ${escapeHtml(sp.title)}</span>
+                <span class="text-slate-400 shrink-0">${spTasksCount}</span>
+              </div>
+            `;
+          });
+        }
+        html += `</div>`;
+      });
+      container.innerHTML = html;
+    }
+
+    function renderMain(urgentList) {
+      const main = document.getElementById('mainContent');
+      if (state.activeView === 'urgent') {
+        renderUrgentView(main, urgentList);
+      } else if (state.activeView === 'people') {
+        renderPeopleView(main);
+      } else {
+        renderTreeView(main);
+      }
+    }
+
+    function renderTreeView(main) {
+      let activeNode = state.nodes.find(n => n.id === state.selectedProjectId);
+      if (!activeNode) {
+        activeNode = state.nodes.find(n => n.level === 1);
+        state.selectedProjectId = activeNode ? activeNode.id : null;
+      }
+
+      if (!activeNode) {
+        main.innerHTML = `
+          <div class="max-w-lg mx-auto text-center py-16 space-y-4">
+            <div class="text-4xl">📋</div>
+            <h2 class="text-xl font-bold text-slate-900">המערכת מוכנה לעבודה</h2>
+            <p class="text-sm text-slate-500">צור פרויקט ראשי חדש או ייבא את הקובץ הקיים שלך כדי להתחיל לנהל משימות ב-4 רמות.</p>
+            <div class="flex justify-center gap-3">
+              <button onclick="promptNewRootProject()" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">+ פרויקט חדש</button>
+              
+            </div>
+          </div>`;
+        return;
+      }
+
+      const breadcrumb = getPathLabel(activeNode);
+      const nextLevel = Math.min(activeNode.level + 1, 4);
+      const children = getChildren(activeNode.id);
+
+      let html = `
+        <div class="max-w-4xl mx-auto space-y-6">
+          <!-- Header Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="space-y-1 min-w-0">
+                ${breadcrumb ? `<div class="text-xs text-slate-400">${escapeHtml(breadcrumb)}</div>` : ''}
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2 py-0.5 text-xs font-bold rounded-md bg-blue-50 text-blue-700">${LEVEL_NAMES[activeNode.level]}</span>
+                  <h2 class="text-xl font-extrabold text-slate-900">${escapeHtml(activeNode.title)}</h2>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                ${completionFilterSelectHtml()}
+                <button onclick="setActiveBranchExpanded(false)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50">צמצם משימות</button>
+                <button onclick="setActiveBranchExpanded(true)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50">הרחב משימות</button>
+                <button onclick="openNodeModal('${activeNode.id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                  עריכת פרטים ותגובות
+                </button>
+              </div>
+            </div>
+
+            <!-- Quick Add Child -->
+            ${activeNode.level < 4 ? `
+              <form id="quickAddChildForm" class="mt-4 flex flex-wrap gap-2">
+                <input id="quickAddTitle" type="text" required placeholder="הוסף ${LEVEL_NAMES[nextLevel]} תחת '${escapeHtml(activeNode.title)}'..." class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <select id="quickAddUrgency" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium">
+                  <option value="medium">דחיפות: בינונית</option>
+                  <option value="high">דחיפות: גבוהה</option>
+                  <option value="low">דחיפות: נמוכה</option>
+                </select>
+                <input id="quickAddDate" type="date" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+                <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">+ הוסף</button>
+              </form>
+            ` : ''}
+          </div>
+
+          <!-- Children Tree -->
+          <div class="space-y-3">
+            ${(() => {
+              const cf = state.completedFilter || 'all';
+              if (cf.startsWith('only_')) {
+                const descIds = new Set(getDescendantsIds(activeNode.id));
+                const matched = state.nodes.filter(n => n.id !== activeNode.id && descIds.has(n.id) && matchesCompletionFilter(n, cf));
+                if (!matched.length) return `<div class="text-center py-12 bg-white rounded-2xl border border-dashed border-slate-200 text-sm text-slate-400">אין משימות שבוצעו בטווח הזמן שנבחר תחת פרויקט זה.</div>`;
+                return matched.map(m => renderFlatTaskCard(m)).join('');
+              }
+              const visibleChildren = children.filter(c => matchesCompletionFilter(c, cf));
+              if (!visibleChildren.length) return `<div class="text-center py-12 bg-white rounded-2xl border border-dashed border-slate-200 text-sm text-slate-400">אין פריטים להצגה בסינון הנוכחי.</div>`;
+              return visibleChildren.map(c => renderNodeBranch(c)).join('');
+            })()}
+          </div>
+        </div>
+      `;
+      main.innerHTML = html;
+
+      const form = document.getElementById('quickAddChildForm');
+      if (form) {
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const title = document.getElementById('quickAddTitle').value.trim();
+          if (!title) return;
+          const urgency = document.getElementById('quickAddUrgency').value;
+          const dueDate = document.getElementById('quickAddDate').value;
+          state.nodes.push({
+            id: uid(),
+            parentId: activeNode.id,
+            level: nextLevel,
+            title,
+            urgency,
+            dueDate,
+            reminderTime: '',
+            assigneeId: 'me',
+            completed: false,
+            expanded: true,
+            comments: []
+          });
+          activeNode.expanded = true;
+          saveState();
+          render();
+          showToast(`נוסף: ${title}`, 'success');
+        });
+      }
+    }
+
+    function renderFlatTaskCard(n) {
+      const urg = URGENCY_META[n.urgency];
+      const due = getDueStatus(n.dueDate);
+      const compDate = n.completedAt ? n.completedAt.slice(0, 10) : '';
+      return `
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center justify-between gap-3">
+          <div class="flex items-start gap-3 min-w-0">
+            <input type="checkbox" ${n.completed ? 'checked' : ''} onchange="toggleComplete('${n.id}')" class="mt-1 w-4 h-4 rounded border-slate-300 text-blue-600 cursor-pointer" />
+            <div class="min-w-0">
+              <div class="text-[11px] text-slate-400 truncate">${escapeHtml(getPathLabel(n))}</div>
+              <div class="text-sm font-bold text-slate-900 line-through">${escapeHtml(n.title)}</div>
+              <div class="flex items-center gap-2 flex-wrap mt-1.5">
+                <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-700">✓ בוצע${compDate ? ' ב-' + compDate : ''}</span>
+                <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${urg.badge}">${urg.label}</span>
+                ${due ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${due.cls}">📅 ${due.label}</span>` : ''}
+                <span class="px-2 py-0.5 text-[11px] rounded-md bg-slate-50 text-slate-600">👤 ${escapeHtml(getPersonName(n.assigneeId))}</span>
+              </div>
+            </div>
+          </div>
+          <button onclick="openNodeModal('${n.id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 shrink-0">ערוך</button>
+        </div>
+      `;
+    }
+
+    function renderNodeBranch(node) {
+      const children = getChildren(node.id);
+      const due = getDueStatus(node.dueDate);
+      const urg = URGENCY_META[node.urgency];
+      const person = getPersonName(node.assigneeId);
+      const canAddSub = node.level < 4;
+      const indentCls = node.level === 3 ? 'mr-0' : node.level === 4 ? 'mr-6 sm:mr-8' : 'mr-0';
+
+      return `
+        <div class="bg-white rounded-xl border border-slate-200 ${node.completed ? 'opacity-60' : ''} transition-all ${indentCls}">
+          <div class="p-3.5 flex items-start justify-between gap-3">
+            <div class="flex items-start gap-2.5 min-w-0 flex-1">
+              ${children.length ? `
+                <button onclick="toggleExpand('${node.id}')" class="mt-0.5 text-slate-400 hover:text-slate-700 text-xs w-5 h-5 flex items-center justify-center rounded hover:bg-slate-100">
+                  ${node.expanded ? '▾' : '◂'}
+                </button>
+              ` : `<span class="w-5 shrink-0"></span>`}
+              <input type="checkbox" ${node.completed ? 'checked' : ''} onchange="toggleComplete('${node.id}')" class="mt-1 w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" />
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-[11px] font-semibold text-slate-400">${LEVEL_NAMES[node.level]}</span>
+                  <span class="text-sm font-semibold text-slate-900 ${node.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(node.title)}</span>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap mt-1.5">
+                  <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${urg.badge}">${urg.label}</span>
+                  ${due ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${due.cls}">📅 ${due.label}</span>` : ''}
+                  <span class="px-2 py-0.5 text-[11px] rounded-md bg-slate-50 text-slate-600">👤 ${escapeHtml(person)}</span>
+                  ${node.comments && node.comments.length ? `<span class="text-[11px] text-slate-400">💬 ${node.comments.length}</span>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              ${canAddSub ? `
+                <button onclick="quickAddUnder('${node.id}')" title="הוסף ${LEVEL_NAMES[node.level + 1]}" class="px-2 py-1 rounded-lg text-xs font-semibold text-blue-600 hover:bg-blue-50">
+                  + ${LEVEL_NAMES[node.level + 1]}
+                </button>
+              ` : ''}
+              <button onclick="openNodeModal('${node.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs">ערוך</button>
+            </div>
+          </div>
+
+          ${(() => {
+            const cf = state.completedFilter || 'all';
+            const visCh = children.filter(ch => matchesCompletionFilter(ch, cf));
+            return visCh.length && node.expanded ? `
+              <div class="px-3.5 pb-3.5 pt-1 space-y-2 border-t border-slate-50 bg-slate-50/40 rounded-b-xl">
+                ${visCh.map(ch => renderNodeBranch(ch)).join('')}
+              </div>
+            ` : '';
+          })()}
+        </div>
+      `;
+    }
+
+    function renderUrgentView(main, urgentList) {
+      main.innerHTML = `
+        <div class="max-w-4xl mx-auto space-y-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-xl font-extrabold text-slate-900">מוקד דחופים וזמן קרוב</h2>
+              <p class="text-xs text-slate-500 mt-0.5">מציג אוטומטית כל משימה פתוחה בדחיפות גבוהה או שמועד היעד שלה באיחור / ב-48 השעות הקרובות.</p>
+            </div>
+          </div>
+
+          ${urgentList.length ? `
+            <div class="space-y-2.5">
+              ${urgentList.map(n => {
+                const due = getDueStatus(n.dueDate);
+                const urg = URGENCY_META[n.urgency];
+                const path = getPathLabel(n);
+                return `
+                  <div class="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between gap-3 hover:border-blue-300 transition-colors">
+                    <div class="flex items-start gap-3 min-w-0">
+                      <input type="checkbox" onchange="toggleComplete('${n.id}')" class="mt-1 w-4 h-4 rounded border-slate-300 text-blue-600 cursor-pointer" />
+                      <div class="min-w-0">
+                        ${path ? `<div class="text-[11px] text-slate-400 truncate">${escapeHtml(path)}</div>` : ''}
+                        <div class="text-sm font-bold text-slate-900">${escapeHtml(n.title)}</div>
+                        <div class="flex items-center gap-2 flex-wrap mt-1.5">
+                          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${urg.badge}">${urg.label}</span>
+                          ${due ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${due.cls}">📅 ${due.label}</span>` : ''}
+                          <span class="px-2 py-0.5 text-[11px] rounded-md bg-slate-50 text-slate-600">👤 ${escapeHtml(getPersonName(n.assigneeId))}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <button onclick="openNodeModal('${n.id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 shrink-0">פרטים / תזכורת</button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-2">
+              <div class="text-3xl">🎉</div>
+              <div class="font-bold text-slate-800">הכל רגוע!</div>
+              <div class="text-xs text-slate-500">אין כרגע משימות בדחיפות גבוהה או עם תאריך יעד ליומיים הקרובים.</div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderPeopleView(main) {
+      const filterId = state.selectedPersonFilter || 'all';
+      const cf = state.completedFilter || 'all';
+      const relevantNodes = state.nodes.filter(n => (n.level >= 3 || (n.level === 2 && n.assigneeId && n.assigneeId !== 'me')) && matchesCompletionFilter(n, cf));
+
+      const renderTaskRow = (n) => {
+        const urg = URGENCY_META[n.urgency];
+        const due = getDueStatus(n.dueDate);
+        return `
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center justify-between gap-3 ${n.completed ? 'opacity-60' : ''}">
+            <div class="flex items-start gap-3 min-w-0">
+              <input type="checkbox" ${n.completed ? 'checked' : ''} onchange="toggleComplete('${n.id}')" class="mt-1 w-4 h-4 rounded border-slate-300 text-blue-600 cursor-pointer" />
+              <div class="min-w-0">
+                <div class="text-[11px] text-slate-400 truncate">${escapeHtml(getPathLabel(n))}</div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-[11px] font-semibold text-slate-400">${LEVEL_NAMES[n.level]}</span>
+                  <span class="text-sm font-bold text-slate-900 ${n.completed ? 'line-through' : ''}">${escapeHtml(n.title)}</span>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap mt-1.5">
+                  <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${urg.badge}">${urg.label}</span>
+                  ${due ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${due.cls}">📅 ${due.label}</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <button onclick="openNodeModal('${n.id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 shrink-0">פרטים / תגובות (${(n.comments || []).length})</button>
+          </div>
+        `;
+      };
+
+      const peopleToShow = filterId === 'all' ? state.people : state.people.filter(p => p.id === filterId);
+
+      main.innerHTML = `
+        <div class="max-w-5xl mx-auto space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-extrabold text-slate-900">ריכוז משימות לפי שיוך</h2>
+              <p class="text-xs text-slate-500 mt-0.5">תצוגה מרוכזת של כל המשימות (ותתי-פרויקטים משויכים) מחולקת לפי אחראי.</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              ${completionFilterSelectHtml()}
+              <button onclick="setPersonFilter('all')" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${filterId === 'all' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'}">כולם (מקובץ)</button>
+              ${state.people.map(p => `
+                <button onclick="setPersonFilter('${p.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${filterId === p.id ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-600'}">${escapeHtml(p.name)}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="space-y-6">
+            ${peopleToShow.map(person => {
+              const pTasks = relevantNodes.filter(n => n.assigneeId === person.id);
+              const openCount = pTasks.filter(n => !n.completed).length;
+              return `
+                <section class="bg-slate-100/70 rounded-2xl border border-slate-200 p-4 space-y-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                      <span class="w-8 h-8 rounded-full bg-blue-600 text-white text-sm font-bold flex items-center justify-center">${escapeHtml(person.name.slice(0, 1))}</span>
+                      <div>
+                        <h3 class="font-bold text-slate-900 text-base">${escapeHtml(person.name)}</h3>
+                        <span class="text-xs text-slate-500">${openCount} פתוחות מתוך ${pTasks.length}</span>
+                      </div>
+                    </div>
+                    ${openCount > 0 ? `
+                      <button onclick="copyPersonSummary('${person.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold transition-colors">
+                        העתק רשימה לווטסאפ / טלגרם
+                      </button>
+                    ` : ''}
+                  </div>
+                  <div class="space-y-2">
+                    ${pTasks.length ? pTasks.map(renderTaskRow).join('') : `<div class="text-xs text-slate-400 py-3 text-center bg-white/60 rounded-xl">אין משימות משויכות כרגע ל${escapeHtml(person.name)}.</div>`}
+                  </div>
+                </section>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    window.copyPersonSummary = (personId) => {
+      const person = state.people.find(p => p.id === personId);
+      if (!person) return;
+      const tasks = state.nodes.filter(n => !n.completed && n.assigneeId === personId && (n.level >= 3 || n.level === 2));
+      if (!tasks.length) { showToast('אין משימות פתוחות להעתקה', 'info'); return; }
+      const lines = tasks.map((t, idx) => {
+        const due = t.dueDate ? ` (יעד: ${t.dueDate})` : '';
+        return `${idx + 1}. ${t.title}${due} [${URGENCY_META[t.urgency].label}]`;
+      });
+      const msg = `היי ${person.name}, הנה רשימת המשימות הפתוחות שלך:\n` + lines.join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(msg).then(() => showToast(`רשימת המשימות של ${person.name} הועתקה`, 'success')).catch(() => fallbackCopy(msg));
+      } else {
+        fallbackCopy(msg);
+      }
+    };
+
+    /* ---------------- ACTIONS ---------------- */
+    window.toggleExpand = (id) => {
+      const n = state.nodes.find(x => x.id === id);
+      if (n) { n.expanded = !n.expanded; saveState(); render(); }
+    };
+
+    window.toggleComplete = (id) => {
+      const n = state.nodes.find(x => x.id === id);
+      if (n) {
+        n.completed = !n.completed;
+        n.completedAt = n.completed ? new Date().toISOString() : '';
+        saveState();
+        render();
+      }
+    };
+
+    window.setCompletedFilter = (val) => {
+      state.completedFilter = val;
+      saveState();
+      render();
+    };
+
+    window.setAllProjectsExpanded = (expanded) => {
+      state.nodes.forEach(n => {
+        if (n.level === 1) n.expanded = expanded;
+      });
+      saveState();
+      render();
+    };
+
+    window.setActiveBranchExpanded = (expanded) => {
+      if (!state.selectedProjectId) return;
+      const ids = new Set(getDescendantsIds(state.selectedProjectId));
+      state.nodes.forEach(n => {
+        if (ids.has(n.id) && n.id !== state.selectedProjectId) n.expanded = expanded;
+      });
+      saveState();
+      render();
+    };
+
+    window.setPersonFilter = (id) => {
+      state.selectedPersonFilter = id;
+      saveState();
+      render();
+    };
+
+    window.quickAddUnder = (parentId) => {
+      const parent = state.nodes.find(n => n.id === parentId);
+      if (!parent || parent.level >= 4) return;
+      const newId = uid();
+      state.nodes.push({
+        id: newId,
+        parentId,
+        level: parent.level + 1,
+        title: `${LEVEL_NAMES[parent.level + 1]} חדש/ה`,
+        urgency: 'medium',
+        dueDate: '',
+        reminderTime: '',
+        assigneeId: 'me',
+        completed: false,
+        expanded: true,
+        comments: []
+      });
+      parent.expanded = true;
+      saveState();
+      render();
+      openNodeModal(newId);
+    };
+
+    window.promptNewRootProject = () => {
+      const newId = uid();
+      state.nodes.push({
+        id: newId,
+        parentId: null,
+        level: 1,
+        title: 'פרויקט ראשי חדש',
+        urgency: 'medium',
+        dueDate: '',
+        reminderTime: '',
+        assigneeId: 'me',
+        completed: false,
+        expanded: true,
+        comments: []
+      });
+      state.selectedProjectId = newId;
+      state.activeView = 'tree';
+      saveState();
+      render();
+      openNodeModal(newId);
+    };
+
+    /* ---------------- NODE MODAL ---------------- */
+    window.openNodeModal = (id) => {
+      const node = state.nodes.find(n => n.id === id);
+      if (!node) return;
+      editingNodeId = id;
+      document.getElementById('modalLevelBadge').textContent = LEVEL_NAMES[node.level];
+      document.getElementById('modalTitle').value = node.title;
+      document.getElementById('modalUrgency').value = node.urgency || 'medium';
+      document.getElementById('modalDueDate').value = node.dueDate || '';
+      document.getElementById('modalReminderTime').value = node.reminderTime || '';
+
+      const assigneeSel = document.getElementById('modalAssignee');
+      const authorSel = document.getElementById('commentAuthorSelect');
+      const opts = state.people.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+      assigneeSel.innerHTML = opts;
+      assigneeSel.value = node.assigneeId || 'me';
+      authorSel.innerHTML = state.people.map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)}</option>`).join('');
+
+      renderModalComments(node);
+      const modal = document.getElementById('nodeModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    function renderModalComments(node) {
+      const list = document.getElementById('modalCommentsList');
+      const comments = node.comments || [];
+      if (!comments.length) {
+        list.innerHTML = `<div class="text-xs text-slate-400">אין תגובות עדיין.</div>`;
+        return;
+      }
+      list.innerHTML = comments.map(c => `
+        <div class="bg-slate-50 rounded-lg p-2.5 text-xs">
+          <div class="flex justify-between text-slate-500 mb-0.5">
+            <span class="font-bold text-slate-700">${escapeHtml(c.author)}</span>
+            <span>${escapeHtml(c.createdAt)}</span>
+          </div>
+          <div class="text-slate-800">${escapeHtml(c.text)}</div>
+        </div>
+      `).join('');
+    }
+
+    function closeNodeModal() {
+      const modal = document.getElementById('nodeModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      editingNodeId = null;
+    }
+
+    document.getElementById('closeNodeModal').addEventListener('click', closeNodeModal);
+    document.getElementById('cancelNodeModal').addEventListener('click', closeNodeModal);
+
+    document.getElementById('saveNodeModal').addEventListener('click', () => {
+      const node = state.nodes.find(n => n.id === editingNodeId);
+      if (!node) return;
+      const t = document.getElementById('modalTitle').value.trim();
+      if (!t) { showToast('נא להזין כותרת', 'error'); return; }
+      node.title = t;
+      node.urgency = document.getElementById('modalUrgency').value;
+      node.dueDate = document.getElementById('modalDueDate').value;
+      node.reminderTime = document.getElementById('modalReminderTime').value;
+      node.assigneeId = document.getElementById('modalAssignee').value;
+      saveState();
+      closeNodeModal();
+      render();
+      showToast('השינויים נשמרו', 'success');
+    });
+
+    document.getElementById('deleteNodeBtn').addEventListener('click', () => {
+      if (!editingNodeId) return;
+      const toDelete = new Set(getDescendantsIds(editingNodeId));
+      state.nodes = state.nodes.filter(n => !toDelete.has(n.id));
+      if (toDelete.has(state.selectedProjectId)) state.selectedProjectId = null;
+      saveState();
+      closeNodeModal();
+      render();
+      showToast('הפריט נמחק', 'info');
+    });
+
+    document.getElementById('addCommentBtn').addEventListener('click', () => {
+      const node = state.nodes.find(n => n.id === editingNodeId);
+      const input = document.getElementById('commentInput');
+      const text = input.value.trim();
+      if (!node || !text) return;
+      const author = document.getElementById('commentAuthorSelect').value || 'אני';
+      node.comments = node.comments || [];
+      node.comments.push({ id: uid(), author, text, createdAt: new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) });
+      input.value = '';
+      saveState();
+      renderModalComments(node);
+      render();
+    });
+
+    document.getElementById('copyReminderBtn').addEventListener('click', () => {
+      const node = state.nodes.find(n => n.id === editingNodeId);
+      if (!node) return;
+      const path = getPathLabel(node);
+      const due = node.dueDate ? ` | יעד: ${node.dueDate}` : '';
+      const msg = `תזכורת משימה: *${node.title}*${path ? ` (${path})` : ''}${due} | דחיפות: ${URGENCY_META[node.urgency].label} | אחראי: ${getPersonName(node.assigneeId)}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(msg).then(() => showToast('הודעת תזכורת הועתקה ללוח', 'success')).catch(() => fallbackCopy(msg));
+      } else {
+        fallbackCopy(msg);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('הודעת תזכורת הועתקה ללוח', 'success'); } catch (e) {}
+      ta.remove();
+    }
+
+    /* ---------------- IMPORT STRUCTURE ---------------- */
+    window.openImportModal = () => {
+      const m = document.getElementById('importModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    };
+    function closeImportModal() {
+      const m = document.getElementById('importModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+    
+    document.getElementById('closeImportModal').addEventListener('click', closeImportModal);
+    document.getElementById('cancelImportBtn').addEventListener('click', closeImportModal);
+
+    document.getElementById('importFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        document.getElementById('importTextArea').value = ev.target.result;
+        updateImportPreview();
+      };
+      reader.readAsText(file, 'UTF-8');
+    });
+
+    document.getElementById('importTextArea').addEventListener('input', updateImportPreview);
+
+    function parseStructureText(raw) {
+      const trimmed = raw.trim();
+      if (!trimmed) return [];
+      // 1. Try JSON
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        try {
+          const obj = JSON.parse(trimmed);
+          if (Array.isArray(obj.nodes)) return obj.nodes;
+          if (Array.isArray(obj)) return obj;
+        } catch (e) {}
+      }
+
+      const lines = trimmed.split(/\r?\n/).filter(l => l.trim().length > 0);
+      // 2. Try CSV if commas exist consistently and no markdown headings
+      if (lines[0].includes(',') && !lines[0].startsWith('#') && !lines[0].startsWith('-')) {
+        const nodes = [];
+        const map = new Map();
+        lines.forEach((line, idx) => {
+          const cols = line.split(',').map(c => c.trim().replace(/^["']|["']$/g, ''));
+          if (idx === 0 && (cols[0].includes('פרויקט') || cols[0].toLowerCase().includes('project'))) return;
+          let parentId = null;
+          cols.slice(0, 4).forEach((val, colIdx) => {
+            if (!val) return;
+            const level = colIdx + 1;
+            const key = `${parentId || 'root'}::${level}::${val}`;
+            if (map.has(key)) {
+              parentId = map.get(key);
+            } else {
+              const id = uid();
+              nodes.push({ id, parentId, level, title: val, urgency: 'medium', dueDate: '', reminderTime: '', assigneeId: 'me', completed: false, expanded: true, comments: [] });
+              map.set(key, id);
+              parentId = id;
+            }
+          });
+        });
+        if (nodes.length) return nodes;
+      }
+
+      // 3. Markdown / Indented List Parser
+      const nodes = [];
+      const stack = []; // [{ level, id }]
+      const hasHeadings = lines.some(l => /^#{1,4}\s+/.test(l.trim()));
+
+      lines.forEach(rawLine => {
+        const leadingSpaces = rawLine.match(/^[\t ]*/)[0].replace(/\t/g, '  ').length;
+        const clean = rawLine.trim();
+        let level = 1;
+        let title = clean;
+
+        const headingMatch = clean.match(/^(#{1,4})\s+(.*)$/);
+        if (headingMatch) {
+          level = headingMatch[1].length;
+          title = headingMatch[2].trim();
+        } else {
+          title = clean.replace(/^[-*•]\s+/, '').replace(/^\d+[\.)]\s+/, '').trim();
+          if (hasHeadings) {
+            const lastHeading = [...stack].reverse().find(s => s.isHeading);
+            const base = lastHeading ? lastHeading.level : 1;
+            level = Math.min(4, base + 1 + Math.floor(leadingSpaces / 2));
+          } else {
+            level = Math.min(4, 1 + Math.floor(leadingSpaces / 2));
+          }
+        }
+
+        if (!title) return;
+        while (stack.length && stack[stack.length - 1].level >= level) {
+          stack.pop();
+        }
+        const parentId = stack.length ? stack[stack.length - 1].id : null;
+        const finalLevel = parentId ? Math.min(4, stack[stack.length - 1].level + 1) : 1;
+        const id = uid();
+        nodes.push({ id, parentId, level: finalLevel, title, urgency: 'medium', dueDate: '', reminderTime: '', assigneeId: 'me', completed: false, expanded: true, comments: [] });
+        stack.push({ level: finalLevel, id, isHeading: !!headingMatch });
+      });
+      return nodes;
+    }
+
+    function updateImportPreview() {
+      const parsed = parseStructureText(document.getElementById('importTextArea').value);
+      const prev = document.getElementById('importPreview');
+      if (!parsed.length) { prev.classList.add('hidden'); return; }
+      const counts = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      parsed.forEach(n => { counts[n.level] = (counts[n.level] || 0) + 1; });
+      prev.textContent = `זוהו ${parsed.length} פריטים: ${counts[1]} פרויקטים, ${counts[2]} תתי-פרויקטים, ${counts[3]} משימות, ${counts[4]} תתי-משימות.`;
+      prev.classList.remove('hidden');
+    }
+
+    function executeImport(replace) {
+      const parsed = parseStructureText(document.getElementById('importTextArea').value);
+      if (!parsed.length) { showToast('לא זוהה מבנה תקין לייבוא', 'error'); return; }
+      if (replace) {
+        state.nodes = parsed;
+      } else {
+        state.nodes = [...state.nodes, ...parsed];
+      }
+      const firstRoot = parsed.find(n => n.level === 1);
+      if (firstRoot) state.selectedProjectId = firstRoot.id;
+      state.activeView = 'tree';
+      saveState();
+      closeImportModal();
+      render();
+      showToast(`יובאו ${parsed.length} פריטים בהצלחה`, 'success');
+    }
+
+    document.getElementById('importAppendBtn').addEventListener('click', () => executeImport(false));
+    document.getElementById('importReplaceBtn').addEventListener('click', () => executeImport(true));
+
+    /* ---------------- PEOPLE MODAL ---------------- */
+    function renderPeopleList() {
+      const list = document.getElementById('peopleList');
+      list.innerHTML = state.people.map(p => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 text-sm">
+          <div>
+            <span class="font-semibold text-slate-800">${escapeHtml(p.name)}</span>
+            ${p.contact ? `<span class="text-xs text-slate-400 mr-2">${escapeHtml(p.contact)}</span>` : ''}
+          </div>
+          ${p.id !== 'me' ? `<button onclick="removePerson('${p.id}')" class="text-xs text-rose-600 hover:text-rose-700 font-medium">הסר</button>` : `<span class="text-[11px] text-slate-400">ברירת מחדל</span>`}
+        </div>
+      `).join('');
+    }
+
+    window.removePerson = (id) => {
+      state.people = state.people.filter(p => p.id !== id);
+      state.nodes.forEach(n => { if (n.assigneeId === id) n.assigneeId = 'me'; });
+      saveState();
+      renderPeopleList();
+      render();
+    };
+
+    document.getElementById('managePeopleBtn').addEventListener('click', () => {
+      renderPeopleList();
+      const m = document.getElementById('peopleModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    });
+    document.getElementById('closePeopleModal').addEventListener('click', () => {
+      const m = document.getElementById('peopleModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    });
+    document.getElementById('addPersonBtn').addEventListener('click', () => {
+      const name = document.getElementById('newPersonName').value.trim();
+      const contact = document.getElementById('newPersonContact').value.trim();
+      if (!name) return;
+      state.people.push({ id: uid(), name, contact });
+      document.getElementById('newPersonName').value = '';
+      document.getElementById('newPersonContact').value = '';
+      saveState();
+      renderPeopleList();
+      render();
+    });
+
+    /* ---------------- NAVIGATION, NOTIFICATIONS & BACKUP ---------------- */
+    document.querySelectorAll('.view-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeView = btn.dataset.view;
+        saveState();
+        render();
+      });
+    });
+
+    document.getElementById('sidebarTree').addEventListener('click', (e) => {
+      const target = e.target.closest('[data-select-node]');
+      if (!target) return;
+      state.selectedProjectId = target.dataset.selectNode;
+      state.activeView = 'tree';
+      saveState();
+      render();
+      if (window.innerWidth < 1024) toggleMobileSidebar(false);
+    });
+
+    document.getElementById('addRootProjectBtn').addEventListener('click', promptNewRootProject);
+
+    function toggleMobileSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebarBackdrop');
+      if (open) { sb.classList.remove('translate-x-full'); bd.classList.remove('hidden'); }
+      else { sb.classList.add('translate-x-full'); bd.classList.add('hidden'); }
+    }
+    document.getElementById('mobileMenuBtn').addEventListener('click', () => toggleMobileSidebar(true));
+    document.getElementById('sidebarBackdrop').addEventListener('click', () => toggleMobileSidebar(false));
+
+    document.getElementById('clearAllBtn').addEventListener('click', () => {
+      const m = document.getElementById('confirmModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    });
+    document.getElementById('cancelConfirmBtn').addEventListener('click', () => {
+      const m = document.getElementById('confirmModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    });
+    document.getElementById('doClearBtn').addEventListener('click', () => {
+      state.nodes = [];
+      state.selectedProjectId = null;
+      saveState();
+      const m = document.getElementById('confirmModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+      render();
+      showToast('כל הנתונים נוקו', 'info');
+    });
+
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tasks-backup-${todayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('קובץ גיבוי JSON ירד למחשב', 'success');
+    });
+
+    document.getElementById('notifyPermBtn').addEventListener('click', () => {
+      if (!('Notification' in window)) {
+        showToast('הדפדפן אינו תומך בהתראות שולחן עבודה', 'error');
+        return;
+      }
+      Notification.requestPermission().then(perm => {
+        if (perm === 'granted') showToast('התראות דפדפן הופעלו בהצלחה', 'success');
+        else showToast('יש לאשר התראות בהגדרות הדפדפן', 'info');
+      });
+    });
+
+    setInterval(() => {
+      const now = new Date();
+      const d = now.toISOString().slice(0, 10);
+      const t = now.toTimeString().slice(0, 5);
+      state.nodes.forEach(n => {
+        if (!n.completed && n.dueDate === d && n.reminderTime === t) {
+          const key = `${n.id}_${d}_${t}`;
+          if (!notifiedKeys.has(key)) {
+            notifiedKeys.add(key);
+            showToast(`⏰ תזכורת: ${n.title}`, 'info');
+            if ('Notification' in window && Notification.permission === 'granted') {
+              try { new Notification('תזכורת משימה', { body: n.title }); } catch (e) {}
+            }
+          }
+        }
+      });
+    }, 20000);
+
+    /* ---------------- GOOGLE SHEETS SYNC ADAPTER ---------------- */
+    const SHEETS_URL_KEY = 'taskflow_sheets_url_v1';
+    const APPS_SCRIPT_CODE = `function doGet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const tasks = sheetToObjects(ss.getSheetByName('Tasks'));
+  const people = sheetToObjects(ss.getSheetByName('People'));
+  const comments = sheetToObjects(ss.getSheetByName('Comments'));
+  const commentsMap = {};
+  comments.forEach(c => {
+    if (!commentsMap[c.taskId]) commentsMap[c.taskId] = [];
+    commentsMap[c.taskId].push({ id: String(c.id), author: String(c.author), text: String(c.text), createdAt: String(c.createdAt) });
+  });
+  const nodes = tasks.map(t => ({
+    id: String(t.id),
+    parentId: t.parentId ? String(t.parentId) : null,
+    level: Number(t.level) || 1,
+    title: String(t.title || ''),
+    urgency: String(t.urgency || 'medium'),
+    dueDate: t.dueDate ? String(t.dueDate).slice(0, 10) : '',
+    reminderTime: String(t.reminderTime || ''),
+    assigneeId: String(t.assigneeId || 'me'),
+    completed: t.completed === true || String(t.completed).toUpperCase() === 'TRUE',
+    completedAt: t.completedAt ? String(t.completedAt) : '',
+    expanded: t.expanded === true || String(t.expanded).toUpperCase() === 'TRUE',
+    comments: commentsMap[String(t.id)] || []
+  }));
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, nodes, people })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const data = JSON.parse(e.postData.contents);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (data.nodes) {
+    const tRows = [['id','parentId','level','title','urgency','dueDate','reminderTime','assigneeId','completed','completedAt','expanded']];
+    const cRows = [['id','taskId','author','text','createdAt']];
+    data.nodes.forEach(n => {
+      tRows.push([n.id, n.parentId || '', n.level, n.title, n.urgency, n.dueDate || '', n.reminderTime || '', n.assigneeId || 'me', !!n.completed, n.completedAt || '', !!n.expanded]);
+      (n.comments || []).forEach(c => cRows.push([c.id, n.id, c.author, c.text, c.createdAt]));
+    });
+    writeRows(ss.getSheetByName('Tasks'), tRows);
+    writeRows(ss.getSheetByName('Comments'), cRows);
+  }
+  if (data.people) {
+    const pRows = [['id','name','contact']];
+    data.people.forEach(p => pRows.push([p.id, p.name, p.contact || '']));
+    writeRows(ss.getSheetByName('People'), pRows);
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function sheetToObjects(sheet) {
+  if (!sheet) return [];
+  const vals = sheet.getDataRange().getValues();
+  if (vals.length < 2) return [];
+  const headers = vals[0];
+  return vals.slice(1).filter(r => r[0] !== '').map(r => {
+    const obj = {};
+    headers.forEach((h, i) => obj[h] = r[i]);
+    return obj;
+  });
+}
+
+function writeRows(sheet, rows) {
+  if (!sheet) return;
+  sheet.clearContents();
+  if (rows.length) sheet.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+}`;
+
+    function getSheetsUrl() {
+      try { return localStorage.getItem(SHEETS_URL_KEY) || ''; } catch (e) { return ''; }
+    }
+    function setSyncDot(status) {
+      const dot = document.getElementById('syncDot');
+      if (!dot) return;
+      dot.className = 'w-2 h-2 rounded-full ' + (status === 'synced' ? 'bg-emerald-500' : status === 'syncing' ? 'bg-amber-400 animate-pulse' : status === 'error' ? 'bg-rose-500' : 'bg-slate-400');
+    }
+
+    let syncTimer = null;
+    const origSaveState = saveState;
+    saveState = function() {
+      origSaveState();
+      const url = getSheetsUrl();
+      if (!url) return;
+      setSyncDot('syncing');
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => pushToSheets(url, true), 700);
+    };
+
+    async function pushToSheets(url, silent = false) {
+      try {
+        setSyncDot('syncing');
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ nodes: state.nodes, people: state.people })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          setSyncDot('synced');
+          if (!silent) showToast('הנתונים נשמרו ב-Google Sheets', 'success');
+        } else {
+          setSyncDot('error');
+          if (!silent) showToast('שגיאה בשמירה לגיליון', 'error');
+        }
+      } catch (e) {
+        setSyncDot('error');
+        if (!silent) showToast('לא ניתן להתחבר לכתובת הגיליון', 'error');
+      }
+    }
+
+    async function pullFromSheets(url, silent = false) {
+      try {
+        setSyncDot('syncing');
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.nodes)) {
+          if (data.nodes.length) state.nodes = data.nodes;
+          if (Array.isArray(data.people) && data.people.length) state.people = data.people;
+          origSaveState();
+          render();
+          setSyncDot('synced');
+          if (!silent) showToast('הנתונים נטענו מ-Google Sheets', 'success');
+        } else {
+          setSyncDot('error');
+          if (!silent) showToast('לא התקבלו נתונים תקינים מהגיליון', 'error');
+        }
+      } catch (e) {
+        setSyncDot('error');
+        if (!silent) showToast('שגיאה בטעינה מ-Google Sheets', 'error');
+      }
+    }
+
+    document.getElementById('openSyncBtn').addEventListener('click', () => {
+      document.getElementById('appsScriptCode').value = APPS_SCRIPT_CODE;
+      document.getElementById('sheetsUrlInput').value = getSheetsUrl();
+      const m = document.getElementById('syncModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    });
+    document.getElementById('closeSyncModal').addEventListener('click', () => {
+      const m = document.getElementById('syncModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    });
+    document.getElementById('copyAppsScriptBtn').addEventListener('click', () => {
+      const code = document.getElementById('appsScriptCode').value;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(() => showToast('קוד Apps Script הועתק', 'success')).catch(() => fallbackCopy(code));
+      } else { fallbackCopy(code); }
+    });
+    document.getElementById('saveSheetsUrlBtn').addEventListener('click', () => {
+      const url = document.getElementById('sheetsUrlInput').value.trim();
+      if (!url) { showToast('נא להדביק כתובת Web App תקינה', 'error'); return; }
+      try { localStorage.setItem(SHEETS_URL_KEY, url); } catch (e) {}
+      const m = document.getElementById('syncModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+      pushToSheets(url, false);
+    });
+    document.getElementById('pullFromSheetsBtn').addEventListener('click', () => {
+      const url = document.getElementById('sheetsUrlInput').value.trim() || getSheetsUrl();
+      if (!url) { showToast('נא להדביק כתובת Web App קודם', 'error'); return; }
+      try { localStorage.setItem(SHEETS_URL_KEY, url); } catch (e) {}
+      pullFromSheets(url, false);
+    });
+    document.getElementById('disconnectSheetsBtn').addEventListener('click', () => {
+      try { localStorage.removeItem(SHEETS_URL_KEY); } catch (e) {}
+      document.getElementById('sheetsUrlInput').value = '';
+      setSyncDot('idle');
+      showToast('הסנכרון נותק (חזרה לשמירה מקומית)', 'info');
+    });
+
+    const initialSheetsUrl = getSheetsUrl();
+    if (initialSheetsUrl) {
+      setSyncDot('syncing');
+      pullFromSheets(initialSheetsUrl, true);
+    }
+
+    render();
+  </script>
+</body>
+</html>
