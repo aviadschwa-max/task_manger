@@ -123,6 +123,10 @@
           <label class="block text-xs font-semibold text-slate-600 mb-1">כותרת</label>
           <input id="modalTitle" type="text" class="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
         </div>
+        <div id="modalParentWrap">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">מיקום בהיררכיה (העברה לפרויקט / תת-פרויקט אחר)</label>
+          <select id="modalParent" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+        </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">פירוט והערות</label>
           <textarea id="modalDescription" rows="3" placeholder="הוסף פירוט, רקע או שלבים נוספים למשימה..." class="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-y"></textarea>
@@ -527,9 +531,73 @@
       const breadcrumb = getPathLabel(activeNode);
       const nextLevel = Math.min(activeNode.level + 1, 4);
       const children = getChildren(activeNode.id);
+      const sq = (state.searchQuery || '').trim();
+
+      const searchBarHtml = `
+        <div class="relative">
+          <input id="globalSearchInput" type="search" value="${escapeHtml(state.searchQuery || '')}" placeholder="🔍 חיפוש מהיר בכל הפרויקטים והמשימות..." class="w-full px-4 py-2.5 pl-9 rounded-xl bg-white border border-slate-200 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          ${sq ? `<button type="button" onclick="clearSearchQuery()" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-bold">✕</button>` : ''}
+        </div>
+      `;
+
+      if (sq) {
+        const qLower = sq.toLowerCase();
+        const cf = state.completedFilter || 'all';
+        const matched = state.nodes.filter(n => {
+          if (!matchesCompletionFilter(n, cf)) return false;
+          const inTitle = (n.title || '').toLowerCase().includes(qLower);
+          const inDesc = (n.description || '').toLowerCase().includes(qLower);
+          const inPath = getPathLabel(n).toLowerCase().includes(qLower);
+          return inTitle || inDesc || inPath;
+        });
+
+        main.innerHTML = `
+          <div class="max-w-4xl mx-auto space-y-4">
+            ${searchBarHtml}
+            <div class="flex items-center justify-between text-xs text-slate-500 px-1">
+              <span>נמצאו <strong>${matched.length}</strong> תוצאות עבור "${escapeHtml(sq)}"</span>
+              <button onclick="clearSearchQuery()" class="text-blue-600 hover:underline font-semibold">חזור לתצוגת פרויקט</button>
+            </div>
+            <div class="space-y-2.5">
+              ${matched.length ? matched.map(m => {
+                const urg = URGENCY_META[m.urgency];
+                const due = getDueStatus(m.dueDate);
+                const path = getPathLabel(m);
+                return `
+                  <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${m.completed ? 'opacity-65' : ''}">
+                    <div class="flex items-start gap-3 min-w-0">
+                      <input type="checkbox" ${m.completed ? 'checked' : ''} onchange="toggleComplete('${m.id}')" class="mt-1 w-4 h-4 rounded border-slate-300 text-blue-600 cursor-pointer" />
+                      <div class="min-w-0">
+                        ${path ? `<div class="text-[11px] text-slate-400 truncate">${escapeHtml(path)}</div>` : ''}
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="text-[11px] font-semibold text-slate-400">${LEVEL_NAMES[m.level]}</span>
+                          <span class="text-sm font-bold text-slate-900 ${m.completed ? 'line-through' : ''}">${escapeHtml(m.title)}</span>
+                        </div>
+                        ${m.description ? `<p class="text-xs text-slate-500 mt-1 line-clamp-2 whitespace-pre-line">${escapeHtml(m.description)}</p>` : ''}
+                        <div class="flex items-center gap-2 flex-wrap mt-1.5">
+                          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${urg.badge}">${urg.label}</span>
+                          ${due ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${due.cls}">📅 ${due.label}</span>` : ''}
+                          <span class="px-2 py-0.5 text-[11px] rounded-md bg-slate-50 text-slate-600">👤 ${escapeHtml(getPersonName(m.assigneeId))}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0 justify-end">
+                      <button onclick="jumpToNode('${m.id}')" class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold">פתח בפרויקט</button>
+                      <button onclick="openNodeModal('${m.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">ערוך</button>
+                    </div>
+                  </div>
+                `;
+              }).join('') : `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-400">לא נמצאו תוצאות תואמות.</div>`}
+            </div>
+          </div>
+        `;
+        attachSearchListener();
+        return;
+      }
 
       let html = `
-        <div class="max-w-4xl mx-auto space-y-6">
+        <div class="max-w-4xl mx-auto space-y-5">
+          ${searchBarHtml}
           <!-- Header Card -->
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
             <div class="flex flex-wrap items-start justify-between gap-3">
@@ -584,6 +652,7 @@
       `;
       main.innerHTML = html;
 
+      attachSearchListener();
       const form = document.getElementById('quickAddChildForm');
       if (form) {
         form.addEventListener('submit', (e) => {
@@ -646,10 +715,22 @@
       const canAddSub = node.level < 4;
       const indentCls = node.level === 3 ? 'mr-0' : node.level === 4 ? 'mr-6 sm:mr-8' : 'mr-0';
 
+      const siblings = getChildren(node.parentId);
+      const sibIdx = siblings.findIndex(x => x.id === node.id);
+      const isFirst = sibIdx <= 0;
+      const isLast = sibIdx === -1 || sibIdx >= siblings.length - 1;
+
       return `
-        <div class="bg-white rounded-xl border border-slate-200 ${node.completed ? 'opacity-60' : ''} transition-all ${indentCls}">
+        <div draggable="true" data-drag-id="${node.id}" data-parent-id="${node.parentId || ''}"
+             ondragstart="handleDragStart(event, '${node.id}')"
+             ondragover="handleDragOver(event, '${node.id}')"
+             ondragleave="handleDragLeave(event)"
+             ondrop="handleDrop(event, '${node.id}')"
+             ondragend="handleDragEnd(event)"
+             class="node-card bg-white rounded-xl border border-slate-200 ${node.completed ? 'opacity-60' : ''} transition-all ${indentCls}">
           <div class="p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3">
-            <div class="flex items-start gap-2.5 min-w-0 flex-1">
+            <div class="flex items-start gap-2 min-w-0 flex-1">
+              <span title="גרור לשינוי סדר" class="hidden sm:inline-flex mt-0.5 text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing select-none text-sm px-0.5">⋮⋮</span>
               ${children.length ? `
                 <button onclick="toggleExpand('${node.id}')" class="mt-0.5 text-slate-400 hover:text-slate-700 text-xs w-5 h-5 flex items-center justify-center rounded hover:bg-slate-100">
                   ${node.expanded ? '▾' : '◂'}
@@ -672,6 +753,8 @@
             </div>
 
             <div class="flex items-center justify-end gap-1 shrink-0 border-t sm:border-t-0 border-slate-100 pt-2 sm:pt-0">
+              <button onclick="moveNodeOrder('${node.id}', -1)" ${isFirst ? 'disabled' : ''} title="הזז למעלה" class="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-25 text-xs">↑</button>
+              <button onclick="moveNodeOrder('${node.id}', 1)" ${isLast ? 'disabled' : ''} title="הזז למטה" class="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-25 text-xs">↓</button>
               ${canAddSub ? `
                 <button onclick="quickAddUnder('${node.id}')" title="הוסף ${LEVEL_NAMES[node.level + 1]}" class="px-2 py-1 rounded-lg text-xs font-semibold text-blue-600 hover:bg-blue-50">
                   + ${LEVEL_NAMES[node.level + 1]}
@@ -837,6 +920,126 @@
       }
     };
 
+    /* ---------------- SEARCH, DRAG & DROP & MOVE ---------------- */
+    function attachSearchListener() {
+      const inp = document.getElementById('globalSearchInput');
+      if (!inp) return;
+      inp.addEventListener('input', (e) => {
+        const pos = e.target.selectionStart;
+        state.searchQuery = e.target.value;
+        render();
+        const newInp = document.getElementById('globalSearchInput');
+        if (newInp) {
+          newInp.focus();
+          try { newInp.setSelectionRange(pos, pos); } catch (err) {}
+        }
+      });
+    }
+
+    window.clearSearchQuery = () => {
+      state.searchQuery = '';
+      render();
+    };
+
+    window.jumpToNode = (id) => {
+      let curr = state.nodes.find(n => n.id === id);
+      if (!curr) return;
+      state.searchQuery = '';
+      // Select parent project/sub-project if level >= 3, or the node itself if level <= 2
+      if (curr.level >= 3 && curr.parentId) {
+        const parent = state.nodes.find(n => n.id === curr.parentId);
+        if (parent && parent.level === 2 && parent.parentId) {
+          const root = state.nodes.find(n => n.id === parent.parentId);
+          if (root) root.expanded = true;
+          state.selectedProjectId = parent.id;
+        } else if (parent) {
+          parent.expanded = true;
+          state.selectedProjectId = parent.id;
+        }
+      } else {
+        state.selectedProjectId = curr.id;
+      }
+      state.activeView = 'tree';
+      saveState();
+      render();
+    };
+
+    window.moveNodeOrder = (id, dir) => {
+      const idx = state.nodes.findIndex(n => n.id === id);
+      if (idx === -1) return;
+      const node = state.nodes[idx];
+      const siblings = state.nodes
+        .map((n, i) => ({ n, i }))
+        .filter(item => item.n.parentId === node.parentId);
+      const pos = siblings.findIndex(item => item.n.id === id);
+      const targetPos = pos + dir;
+      if (targetPos < 0 || targetPos >= siblings.length) return;
+      const swapIdx = siblings[targetPos].i;
+      const temp = state.nodes[idx];
+      state.nodes[idx] = state.nodes[swapIdx];
+      state.nodes[swapIdx] = temp;
+      saveState();
+      render();
+    };
+
+    let draggedNodeId = null;
+    window.handleDragStart = (e, id) => {
+      draggedNodeId = id;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', id);
+      setTimeout(() => {
+        const el = document.querySelector(`[data-drag-id="${id}"]`);
+        if (el) el.classList.add('opacity-40');
+      }, 0);
+    };
+    window.handleDragOver = (e, targetId) => {
+      if (!draggedNodeId || draggedNodeId === targetId) return;
+      const dragged = state.nodes.find(n => n.id === draggedNodeId);
+      const target = state.nodes.find(n => n.id === targetId);
+      if (!dragged || !target || dragged.parentId !== target.parentId) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const el = document.querySelector(`[data-drag-id="${targetId}"]`);
+      if (el) el.classList.add('ring-2', 'ring-blue-500');
+    };
+    window.handleDragLeave = (e) => {
+      const card = e.currentTarget;
+      if (card) card.classList.remove('ring-2', 'ring-blue-500');
+    };
+    window.handleDrop = (e, targetId) => {
+      e.preventDefault();
+      const card = e.currentTarget;
+      if (card) card.classList.remove('ring-2', 'ring-blue-500');
+      if (!draggedNodeId || draggedNodeId === targetId) return;
+      const fromIdx = state.nodes.findIndex(n => n.id === draggedNodeId);
+      const toIdx = state.nodes.findIndex(n => n.id === targetId);
+      if (fromIdx === -1 || toIdx === -1) return;
+      if (state.nodes[fromIdx].parentId !== state.nodes[toIdx].parentId) return;
+      const [moved] = state.nodes.splice(fromIdx, 1);
+      const newToIdx = state.nodes.findIndex(n => n.id === targetId);
+      state.nodes.splice(fromIdx < toIdx ? newToIdx + 1 : newToIdx, 0, moved);
+      draggedNodeId = null;
+      saveState();
+      render();
+    };
+    window.handleDragEnd = () => {
+      draggedNodeId = null;
+      document.querySelectorAll('.node-card').forEach(el => el.classList.remove('opacity-40', 'ring-2', 'ring-blue-500'));
+    };
+
+    function getSubtreeDepth(nodeId) {
+      const children = getChildren(nodeId);
+      if (!children.length) return 1;
+      return 1 + Math.max(...children.map(c => getSubtreeDepth(c.id)));
+    }
+
+    function updateSubtreeLevels(nodeId, newLevel) {
+      const n = state.nodes.find(x => x.id === nodeId);
+      if (!n) return;
+      n.level = newLevel;
+      getChildren(nodeId).forEach(c => updateSubtreeLevels(c.id, newLevel + 1));
+    }
+
     /* ---------------- ACTIONS ---------------- */
     window.toggleExpand = (id) => {
       const n = state.nodes.find(x => x.id === id);
@@ -936,6 +1139,23 @@
       document.getElementById('modalLevelBadge').textContent = LEVEL_NAMES[node.level];
       document.getElementById('modalTitle').value = node.title;
       document.getElementById('modalDescription').value = node.description || '';
+
+      const parentWrap = document.getElementById('modalParentWrap');
+      const parentSel = document.getElementById('modalParent');
+      if (node.level === 1) {
+        parentWrap.classList.add('hidden');
+      } else {
+        parentWrap.classList.remove('hidden');
+        const descIds = new Set(getDescendantsIds(node.id));
+        const subDepth = getSubtreeDepth(node.id);
+        const maxParentLevel = 4 - subDepth;
+        const validParents = state.nodes.filter(p => !descIds.has(p.id) && p.level >= 1 && p.level <= maxParentLevel);
+        parentSel.innerHTML = validParents.map(p => {
+          const prefix = p.level === 1 ? '' : p.level === 2 ? '↳ ' : '↳↳ ';
+          return `<option value="${p.id}">${prefix}${escapeHtml(p.title)} (${LEVEL_NAMES[p.level]})</option>`;
+        }).join('');
+        parentSel.value = node.parentId || '';
+      }
       document.getElementById('modalUrgency').value = node.urgency || 'medium';
       document.getElementById('modalDueDate').value = node.dueDate || '';
       document.getElementById('modalReminderTime').value = node.reminderTime || '';
@@ -988,6 +1208,17 @@
       if (!t) { showToast('נא להזין כותרת', 'error'); return; }
       node.title = t;
       node.description = document.getElementById('modalDescription').value.trim();
+      if (node.level > 1) {
+        const newParentId = document.getElementById('modalParent').value;
+        if (newParentId && newParentId !== node.parentId) {
+          const newParent = state.nodes.find(p => p.id === newParentId);
+          if (newParent) {
+            node.parentId = newParentId;
+            updateSubtreeLevels(node.id, newParent.level + 1);
+            newParent.expanded = true;
+          }
+        }
+      }
       node.urgency = document.getElementById('modalUrgency').value;
       node.dueDate = document.getElementById('modalDueDate').value;
       node.reminderTime = document.getElementById('modalReminderTime').value;
