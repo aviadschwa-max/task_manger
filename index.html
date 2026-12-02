@@ -9,6 +9,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
     body {
       font-family: 'Heebo', -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: #F8FAFC;
@@ -24,34 +28,20 @@
 
   <!-- Top Navigation Bar -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="תפריט פרויקטים">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-0 sm:h-16 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 shrink-0" aria-label="תפריט פרויקטים">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
-        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-extrabold text-lg shrink-0">4</div>
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-extrabold text-base sm:text-lg shrink-0">4</div>
         <div class="truncate">
-          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate leading-tight">ניהול משימות ב-4 רמות</h1>
+          <h1 class="text-sm sm:text-lg font-bold text-slate-900 truncate leading-tight">ניהול משימות</h1>
           <p class="text-xs text-slate-500 hidden sm:block">פרויקט ← תת-פרויקט ← משימה ← תת-משימה</p>
         </div>
       </div>
 
-      <!-- View Switcher -->
-      <nav class="flex items-center bg-slate-100 p-1 rounded-xl gap-1">
-        <button data-view="tree" class="view-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap">
-          עץ פרויקטים
-        </button>
-        <button data-view="urgent" class="view-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-1.5">
-          <span>דחופים וקרובים</span>
-          <span id="urgentBadge" class="px-1.5 py-0.5 text-xs rounded-full bg-rose-100 text-rose-700 font-bold">0</span>
-        </button>
-        <button data-view="people" class="view-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap">
-          אנשים ושיוך
-        </button>
-      </nav>
-
-      <!-- Action Buttons -->
-      <div class="flex items-center gap-2 shrink-0">
+      <!-- Action Buttons (on mobile stays on row 1, on desktop moves to end) -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 sm:order-3">
 
         <button id="openSyncBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition-colors">
           <span id="syncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
@@ -64,6 +54,20 @@
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
         </button>
       </div>
+
+      <!-- View Switcher -->
+      <nav class="w-full sm:w-auto sm:order-2 grid grid-cols-3 sm:flex items-center bg-slate-100 p-1 rounded-xl gap-1">
+        <button data-view="tree" class="view-tab justify-center px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex items-center">
+          עץ פרויקטים
+        </button>
+        <button data-view="urgent" class="view-tab justify-center px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-1">
+          <span>דחופים</span>
+          <span id="urgentBadge" class="px-1.5 py-0.5 text-[11px] rounded-full bg-rose-100 text-rose-700 font-bold">0</span>
+        </button>
+        <button data-view="people" class="view-tab justify-center px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex items-center">
+          אנשים ושיוך
+        </button>
+      </nav>
     </div>
   </header>
 
@@ -71,10 +75,13 @@
   <div class="flex-1 max-w-7xl w-full mx-auto flex relative">
 
     <!-- Sidebar (Projects & Sub-projects: Levels 1 & 2) -->
-    <aside id="sidebar" class="fixed lg:static inset-y-0 right-0 z-20 w-72 bg-white border-l border-slate-200 flex flex-col transform translate-x-full lg:translate-x-0 transition-transform duration-200 pt-16 lg:pt-0">
+    <aside id="sidebar" class="hidden lg:flex fixed lg:static inset-y-0 right-0 z-40 w-72 max-w-[85vw] bg-white border-l border-slate-200 flex-col shadow-xl lg:shadow-none">
       <div class="p-3.5 border-b border-slate-100 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">פרויקטים</span>
+          <div class="flex items-center gap-2">
+            <button id="closeMobileSidebarBtn" class="lg:hidden p-1 rounded-lg text-slate-500 hover:bg-slate-100" aria-label="סגור תפריט">✕</button>
+            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">פרויקטים</span>
+          </div>
           <button id="addRootProjectBtn" class="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1">
             <span>+ פרויקט חדש</span>
           </button>
@@ -98,7 +105,7 @@
     <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/30 z-10 hidden lg:hidden"></div>
 
     <!-- Main Content Area -->
-    <main id="mainContent" class="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto custom-scroll"></main>
+    <main id="mainContent" class="flex-1 min-w-0 p-3 sm:p-6 lg:p-8 overflow-y-auto custom-scroll"></main>
   </div>
 
   <!-- Task Edit / Details / Comments Modal -->
@@ -542,7 +549,7 @@
             <!-- Quick Add Child -->
             ${activeNode.level < 4 ? `
               <form id="quickAddChildForm" class="mt-4 flex flex-wrap gap-2">
-                <input id="quickAddTitle" type="text" required placeholder="הוסף ${LEVEL_NAMES[nextLevel]} תחת '${escapeHtml(activeNode.title)}'..." class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input id="quickAddTitle" type="text" required placeholder="הוסף ${LEVEL_NAMES[nextLevel]}..." class="w-full sm:flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
                 <select id="quickAddUrgency" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium">
                   <option value="medium">דחיפות: בינונית</option>
                   <option value="high">דחיפות: גבוהה</option>
@@ -636,7 +643,7 @@
 
       return `
         <div class="bg-white rounded-xl border border-slate-200 ${node.completed ? 'opacity-60' : ''} transition-all ${indentCls}">
-          <div class="p-3.5 flex items-start justify-between gap-3">
+          <div class="p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3">
             <div class="flex items-start gap-2.5 min-w-0 flex-1">
               ${children.length ? `
                 <button onclick="toggleExpand('${node.id}')" class="mt-0.5 text-slate-400 hover:text-slate-700 text-xs w-5 h-5 flex items-center justify-center rounded hover:bg-slate-100">
@@ -658,7 +665,7 @@
               </div>
             </div>
 
-            <div class="flex items-center gap-1 shrink-0">
+            <div class="flex items-center justify-end gap-1 shrink-0 border-t sm:border-t-0 border-slate-100 pt-2 sm:pt-0">
               ${canAddSub ? `
                 <button onclick="quickAddUnder('${node.id}')" title="הוסף ${LEVEL_NAMES[node.level + 1]}" class="px-2 py-1 rounded-lg text-xs font-semibold text-blue-600 hover:bg-blue-50">
                   + ${LEVEL_NAMES[node.level + 1]}
@@ -1230,9 +1237,11 @@
     function toggleMobileSidebar(open) {
       const sb = document.getElementById('sidebar');
       const bd = document.getElementById('sidebarBackdrop');
-      if (open) { sb.classList.remove('translate-x-full'); bd.classList.remove('hidden'); }
-      else { sb.classList.add('translate-x-full'); bd.classList.add('hidden'); }
+      if (open) { sb.classList.remove('hidden'); sb.classList.add('flex'); bd.classList.remove('hidden'); }
+      else { sb.classList.add('hidden'); sb.classList.remove('flex'); bd.classList.add('hidden'); }
     }
+    const _closeSbBtn = document.getElementById('closeMobileSidebarBtn');
+    if (_closeSbBtn) _closeSbBtn.addEventListener('click', () => toggleMobileSidebar(false));
     document.getElementById('mobileMenuBtn').addEventListener('click', () => toggleMobileSidebar(true));
     document.getElementById('sidebarBackdrop').addEventListener('click', () => toggleMobileSidebar(false));
 
