@@ -56,16 +56,20 @@
       </div>
 
       <!-- View Switcher -->
-      <nav class="w-full sm:w-auto sm:order-2 grid grid-cols-3 sm:flex items-center bg-slate-100 p-1 rounded-xl gap-1">
-        <button data-view="tree" class="view-tab justify-center px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex items-center">
-          עץ פרויקטים
+      <nav class="w-full sm:w-auto sm:order-2 grid grid-cols-4 sm:flex items-center bg-slate-100 p-1 rounded-xl gap-1">
+        <button data-view="tree" class="view-tab justify-center px-1.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex items-center">
+          <span class="sm:hidden">פרויקטים</span><span class="hidden sm:inline">עץ פרויקטים</span>
         </button>
-        <button data-view="urgent" class="view-tab justify-center px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-1">
+        <button data-view="tasks" class="view-tab justify-center px-1.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-1">
+          <span class="sm:hidden">משימות</span><span class="hidden sm:inline">כל המשימות</span>
+          <span id="allTasksBadge" class="px-1.5 py-0.5 text-[11px] rounded-full bg-blue-100 text-blue-700 font-bold">0</span>
+        </button>
+        <button data-view="urgent" class="view-tab justify-center px-1.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-1">
           <span>דחופים</span>
           <span id="urgentBadge" class="px-1.5 py-0.5 text-[11px] rounded-full bg-rose-100 text-rose-700 font-bold">0</span>
         </button>
-        <button data-view="people" class="view-tab justify-center px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex items-center">
-          אנשים ושיוך
+        <button data-view="people" class="view-tab justify-center px-1.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex items-center">
+          <span class="sm:hidden">אנשים</span><span class="hidden sm:inline">אנשים ושיוך</span>
         </button>
       </nav>
     </div>
@@ -442,8 +446,12 @@
       // Update View Tabs
       document.querySelectorAll('.view-tab').forEach(btn => {
         const active = btn.dataset.view === state.activeView;
-        btn.className = `view-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-1.5 ${active ? 'bg-white text-blue-700 shadow-sm font-bold' : 'text-slate-600 hover:text-slate-900'}`;
+        btn.className = `view-tab justify-center px-1.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-1 ${active ? 'bg-white text-blue-700 shadow-sm font-bold' : 'text-slate-600 hover:text-slate-900'}`;
       });
+
+      const openTasksCount = state.nodes.filter(n => !n.completed && n.level >= 3).length;
+      const allBadge = document.getElementById('allTasksBadge');
+      if (allBadge) allBadge.textContent = openTasksCount;
 
       const urgentList = getUrgentAndUpcomingNodes();
       document.getElementById('urgentBadge').textContent = urgentList.length;
@@ -498,7 +506,9 @@
 
     function renderMain(urgentList) {
       const main = document.getElementById('mainContent');
-      if (state.activeView === 'urgent') {
+      if (state.activeView === 'tasks') {
+        renderAllTasksView(main);
+      } else if (state.activeView === 'urgent') {
         renderUrgentView(main, urgentList);
       } else if (state.activeView === 'people') {
         renderPeopleView(main);
@@ -776,6 +786,114 @@
         </div>
       `;
     }
+
+    function getRootProjectId(node) {
+      let curr = node;
+      while (curr && curr.parentId) {
+        const parent = state.nodes.find(n => n.id === curr.parentId);
+        if (!parent) break;
+        curr = parent;
+      }
+      return curr ? curr.id : null;
+    }
+
+    function renderAllTasksView(main) {
+      const urgFilter = state.allTasksUrgency || 'all';
+      const projFilter = state.allTasksProject || 'all';
+      const includeL2 = !!state.allTasksIncludeL2;
+      const minLevel = includeL2 ? 2 : 3;
+      const rootProjects = state.nodes.filter(n => n.level === 1);
+
+      const tasks = state.nodes.filter(n => {
+        if (n.completed) return false;
+        if (n.level < minLevel) return false;
+        if (urgFilter !== 'all' && n.urgency !== urgFilter) return false;
+        if (projFilter !== 'all' && getRootProjectId(n) !== projFilter) return false;
+        return true;
+      }).sort((a, b) => {
+        const wDiff = URGENCY_META[b.urgency].weight - URGENCY_META[a.urgency].weight;
+        if (wDiff !== 0) return wDiff;
+        const dA = a.dueDate || '9999-12-31';
+        const dB = b.dueDate || '9999-12-31';
+        return dA.localeCompare(dB);
+      });
+
+      main.innerHTML = `
+        <div class="max-w-4xl mx-auto space-y-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-extrabold text-slate-900">כל המשימות הפתוחות (${tasks.length})</h2>
+              <p class="text-xs text-slate-500 mt-0.5">ריכוז כל המשימות הפעילות מכל הפרויקטים, ממוינות לפי דחיפות ותאריך יעד.</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap items-center gap-2.5">
+            <select onchange="setAllTasksFilter('allTasksProject', this.value)" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="all" ${projFilter === 'all' ? 'selected' : ''}>כל הפרויקטים</option>
+              ${rootProjects.map(p => `<option value="${p.id}" ${projFilter === p.id ? 'selected' : ''}>${escapeHtml(p.title)}</option>`).join('')}
+            </select>
+
+            <select onchange="setAllTasksFilter('allTasksUrgency', this.value)" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="all" ${urgFilter === 'all' ? 'selected' : ''}>כל רמות הדחיפות</option>
+              <option value="high" ${urgFilter === 'high' ? 'selected' : ''}>דחיפות גבוהה בלבד</option>
+              <option value="medium" ${urgFilter === 'medium' ? 'selected' : ''}>דחיפות בינונית</option>
+              <option value="low" ${urgFilter === 'low' ? 'selected' : ''}>דחיפות נמוכה</option>
+            </select>
+
+            <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer mr-auto">
+              <input type="checkbox" ${includeL2 ? 'checked' : ''} onchange="setAllTasksFilter('allTasksIncludeL2', this.checked)" class="w-4 h-4 rounded border-slate-300 text-blue-600" />
+              <span>כלול גם תתי-פרויקטים (רמה 2)</span>
+            </label>
+          </div>
+
+          ${tasks.length ? `
+            <div class="space-y-2.5">
+              ${tasks.map(n => {
+                const due = getDueStatus(n.dueDate);
+                const urg = URGENCY_META[n.urgency];
+                const path = getPathLabel(n);
+                return `
+                  <div class="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-blue-300 transition-colors">
+                    <div class="flex items-start gap-3 min-w-0">
+                      <input type="checkbox" onchange="toggleComplete('${n.id}')" class="mt-1 w-4 h-4 rounded border-slate-300 text-blue-600 cursor-pointer" />
+                      <div class="min-w-0">
+                        ${path ? `<div class="text-[11px] text-slate-400 truncate">${escapeHtml(path)}</div>` : ''}
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="text-[11px] font-semibold text-slate-400">${LEVEL_NAMES[n.level]}</span>
+                          <span class="text-sm font-bold text-slate-900">${escapeHtml(n.title)}</span>
+                        </div>
+                        ${n.description ? `<p class="text-xs text-slate-500 mt-1 line-clamp-2 whitespace-pre-line">${escapeHtml(n.description)}</p>` : ''}
+                        <div class="flex items-center gap-2 flex-wrap mt-1.5">
+                          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${urg.badge}">${urg.label}</span>
+                          ${due ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${due.cls}">📅 ${due.label}</span>` : ''}
+                          <span class="px-2 py-0.5 text-[11px] rounded-md bg-slate-50 text-slate-600">👤 ${escapeHtml(getPersonName(n.assigneeId))}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0 justify-end">
+                      <button onclick="jumpToNode('${n.id}')" class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold">פתח בפרויקט</button>
+                      <button onclick="openNodeModal('${n.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">ערוך</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-2">
+              <div class="text-3xl">✅</div>
+              <div class="font-bold text-slate-800">אין משימות פתוחות בסינון זה</div>
+              <div class="text-xs text-slate-500">תוכל לשנות את הסינון למעלה או להוסיף משימות חדשות מתוך עץ הפרויקטים.</div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    window.setAllTasksFilter = (key, val) => {
+      state[key] = val;
+      saveState();
+      render();
+    };
 
     function renderUrgentView(main, urgentList) {
       main.innerHTML = `
