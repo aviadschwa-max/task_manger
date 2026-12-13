@@ -42,7 +42,19 @@
 
       <!-- Action Buttons (on mobile stays on row 1, on desktop moves to end) -->
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 sm:order-3">
-
+        <button id="userRoleBtn" title="משתמש מחובר / החלף קוד" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition-colors">
+          <span>👤</span>
+          <span id="userRoleLabel" class="max-w-[90px] truncate">אני</span>
+        </button>
+        <button id="openShareBtn" class="hidden px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-xs font-semibold text-blue-700 items-center gap-1.5 transition-colors">
+          <span>🔗</span>
+          <span class="hidden sm:inline">שיתוף וגישה</span>
+        </button>
+        <button id="manualRefreshBtn" title="רענן נתונים עכשיו" class="hidden px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 items-center gap-1.5 transition-colors">
+          <span id="refreshSyncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span>↻</span>
+          <span id="refreshTimeLabel" class="hidden md:inline text-[11px] text-slate-500 font-normal">רענן</span>
+        </button>
         <button id="openSyncBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition-colors">
           <span id="syncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
           <span class="hidden sm:inline">סנכרון Sheets</span>
@@ -177,10 +189,11 @@
           </div>
         </div>
       </div>
-      <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
         <button id="deleteNodeBtn" class="px-3 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold">מחק פריט</button>
-        <div class="flex gap-2">
-          <button id="cancelNodeModal" class="px-4 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200 text-xs font-semibold">ביטול</button>
+        <span id="modalReadonlyHint" class="hidden text-[11px] text-slate-500">מצב צפייה — ניתן לסמן ביצוע ולהגיב</span>
+        <div class="flex gap-2 mr-auto">
+          <button id="cancelNodeModal" class="px-4 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200 text-xs font-semibold">סגור</button>
           <button id="saveNodeModal" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-xs font-semibold">שמור שינויים</button>
         </div>
       </div>
@@ -285,6 +298,79 @@
     </div>
   </div>
 
+  <!-- Share & Team Access Modal (Admin Only) -->
+  <div id="shareModal" class="fixed inset-0 bg-slate-900/40 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-slate-900">שיתוף וגישה לצוות</h3>
+          <p class="text-[11px] text-slate-500">צור קוד גישה וקישור אישי מוכן לכל עובד — ללא הגדרות מיותרות</p>
+        </div>
+        <button id="closeShareModal" class="p-1 text-slate-400 hover:text-slate-600">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4 text-xs">
+        <div class="bg-blue-50 border border-blue-100 rounded-xl p-3 text-blue-900 space-y-1">
+          <div class="font-bold">איך זה עובד?</div>
+          <div>• <strong>עובד (member):</strong> צופה במשימות, מסמן ביצוע, מגיב ומוסיף משימות חדשות — <strong>ללא יכולת למחוק או לשנות משימות קיימות</strong>.</div>
+          <div>• <strong>קישור אישי:</strong> לחץ על "העתק קישור אישי" ושלח לעובד. פתיחת הקישור מחברת אותו מיד למכשיר.</div>
+        </div>
+
+        <form id="addUserForm" class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+          <div class="font-bold text-slate-800">הוסף משתמש חדש:</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="newUserName" type="text" required placeholder="שם (למשל: קארין)" class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <div class="flex gap-1">
+              <input id="newUserCode" type="text" required placeholder="קוד אישי (לחץ 🎲 ליצירה)" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <button type="button" id="genUserCodeBtn" title="צור קוד אקראי" class="px-2.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 font-bold">🎲</button>
+            </div>
+            <select id="newUserRole" class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="member">עובד (ללא מחיקה)</option>
+              <option value="admin">מנהל (גישה מלאה)</option>
+            </select>
+            <select id="newUserPersonId" class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+          </div>
+          <div class="flex justify-end">
+            <button type="submit" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700">+ הוסף לרשימה</button>
+          </div>
+        </form>
+
+        <div class="space-y-2">
+          <div class="font-bold text-slate-800">משתמשים מוגדרים:</div>
+          <div id="shareUsersList" class="space-y-2"></div>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+        <span class="text-[11px] text-slate-500">לא לשכוח לשמור לגיליון לאחר שינוי</span>
+        <button id="saveShareUsersBtn" class="px-4 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-semibold">שמור הגדרות גישה לגיליון</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Access Code Login Modal -->
+  <div id="authModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900">כניסה עם קוד אישי</h3>
+        <button id="closeAuthModal" class="p-1 text-slate-400 hover:text-slate-600">✕</button>
+      </div>
+      <p id="authModalMsg" class="text-xs text-slate-600">הזן את קוד הגישה האישי שקיבלת כדי להתחבר לגיליון המשימות.</p>
+      <div id="authUnsavedWarning" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 text-[11px] text-amber-900 space-y-2">
+        <div>קיימים שינויים מקומיים שעוד לא נשמרו לגיליון. לנקות את הנתונים המקומיים?</div>
+        <div class="flex gap-2">
+          <button type="button" id="authKeepLocalBtn" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 font-semibold">השאר מקומי</button>
+          <button type="button" id="authClearLocalBtn" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-semibold">נקה נתונים מקומיים</button>
+        </div>
+      </div>
+      <form id="authLoginForm" class="space-y-3">
+        <input id="authKeyInput" type="password" autocomplete="off" placeholder="קוד גישה אישי..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        <div class="flex justify-end gap-2">
+          <button type="button" id="cancelAuthModal" class="px-4 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-semibold">סגור</button>
+          <button type="submit" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-xs font-semibold">התחבר</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
@@ -297,6 +383,7 @@
       low:    { label: 'נמוכה', badge: 'bg-slate-100 text-slate-600 border-slate-200', dot: 'bg-slate-400', weight: 1 }
     };
 
+    const genAccessCode = () => { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; const r = new Uint32Array(10); crypto.getRandomValues(r); return Array.from(r, x => a[x % a.length]).join(''); };
     const uid = () => 'id_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
     const todayISO = () => new Date().toISOString().slice(0, 10);
     const addDaysISO = (days) => {
@@ -320,7 +407,27 @@
 
     let state = loadState();
     let editingNodeId = null;
+    let pendingNewNode = null;
     let notifiedKeys = new Set();
+    let currentAuth = { name: 'טוען...', role: getSheetsUrl() ? 'member' : 'admin', personId: '', needsSetup: false };
+    let cachedUsers = [];
+    const sessionNewNodeIds = new Set();
+    function isAdmin() { return !getSheetsUrl() || currentAuth.role === 'admin'; }
+    function canEditNode(node) {
+      if (!node) return false;
+      if (isAdmin() || sessionNewNodeIds.has(node.id)) return true;
+      return !!(node.createdBy && currentAuth.name && node.createdBy === currentAuth.name && !node.completed);
+    }
+    function getDefaultAssigneeId() {
+      if (currentAuth && currentAuth.personId && state.people.some(p => p.id === currentAuth.personId)) {
+        return currentAuth.personId;
+      }
+      if (currentAuth && currentAuth.name) {
+        const match = state.people.find(p => p.name === currentAuth.name);
+        if (match) return match.id;
+      }
+      return 'me';
+    }
 
     function loadState() {
       try {
@@ -457,8 +564,33 @@
       document.getElementById('urgentBadge').textContent = urgentList.length;
       document.getElementById('peopleCount').textContent = state.people.length;
 
+      applyRoleUI();
       renderSidebar();
       renderMain(urgentList);
+    }
+
+    function applyRoleUI() {
+      const admin = isAdmin();
+      const roleLabel = document.getElementById('userRoleLabel');
+      if (roleLabel) roleLabel.textContent = currentAuth.name || 'אני';
+      const shareBtn = document.getElementById('openShareBtn');
+      if (shareBtn) {
+        if (admin && getSheetsUrl()) { shareBtn.classList.remove('hidden'); shareBtn.classList.add('flex'); }
+        else { shareBtn.classList.add('hidden'); shareBtn.classList.remove('flex'); }
+      }
+      const syncBtn = document.getElementById('openSyncBtn');
+      if (syncBtn) syncBtn.classList.toggle('hidden', !admin && !!getSheetsUrl());
+      const refBtn = document.getElementById('manualRefreshBtn');
+      if (refBtn) {
+        if (getSheetsUrl()) { refBtn.classList.remove('hidden'); refBtn.classList.add('flex'); }
+        else { refBtn.classList.add('hidden'); refBtn.classList.remove('flex'); }
+      }
+      const addRootBtn = document.getElementById('addRootProjectBtn');
+      if (addRootBtn) addRootBtn.classList.toggle('hidden', !admin);
+      const peopleBtn = document.getElementById('managePeopleBtn');
+      if (peopleBtn) peopleBtn.classList.toggle('hidden', !admin);
+      const clearBtn = document.getElementById('clearAllBtn');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !admin);
     }
 
     function renderSidebar() {
@@ -588,12 +720,13 @@
                           <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${urg.badge}">${urg.label}</span>
                           ${due ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${due.cls}">📅 ${due.label}</span>` : ''}
                           <span class="px-2 py-0.5 text-[11px] rounded-md bg-slate-50 text-slate-600">👤 ${escapeHtml(getPersonName(m.assigneeId))}</span>
+                          ${m.completed ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-700">✓ הושלם${m.completedBy ? ' ע״י ' + escapeHtml(m.completedBy) : ''}</span>` : ''}
                         </div>
                       </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0 justify-end">
                       <button onclick="jumpToNode('${m.id}')" class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold">פתח בפרויקט</button>
-                      <button onclick="openNodeModal('${m.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">ערוך</button>
+                      <button onclick="openNodeModal('${m.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">${canEditNode(m) ? 'ערוך' : 'פרטים'}</button>
                     </div>
                   </div>
                 `;
@@ -605,8 +738,16 @@
         return;
       }
 
+      const setupBannerHtml = (isAdmin() && currentAuth.needsSetup && getSheetsUrl()) ? `
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+          <span><strong>הגדרת צוות:</strong> כדי לשתף עובדים ללא יכולת מחיקה, הגדר קוד גישה לעצמך ולצוות במסך שיתוף וגישה.</span>
+          <button onclick="openShareModal()" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700">הגדר שיתוף וגישה</button>
+        </div>
+      ` : '';
+
       let html = `
         <div class="max-w-4xl mx-auto space-y-5">
+          ${setupBannerHtml}
           ${searchBarHtml}
           <!-- Header Card -->
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
@@ -679,8 +820,10 @@
             urgency,
             dueDate,
             reminderTime: '',
-            assigneeId: 'me',
+            assigneeId: getDefaultAssigneeId(),
             completed: false,
+            createdBy: currentAuth.name || 'אני',
+            createdAt: new Date().toISOString(),
             expanded: true,
             comments: []
           });
@@ -705,14 +848,14 @@
               <div class="text-sm font-bold text-slate-900 line-through">${escapeHtml(n.title)}</div>
               ${n.description ? `<p class="text-xs text-slate-500 mt-1 line-clamp-2 whitespace-pre-line">${escapeHtml(n.description)}</p>` : ''}
               <div class="flex items-center gap-2 flex-wrap mt-1.5">
-                <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-700">✓ בוצע${compDate ? ' ב-' + compDate : ''}</span>
+                <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-700">✓ בוצע${n.completedBy ? ' ע״י ' + escapeHtml(n.completedBy) : ''}${compDate ? ' · ' + compDate : ''}</span>
                 <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${urg.badge}">${urg.label}</span>
                 ${due ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${due.cls}">📅 ${due.label}</span>` : ''}
                 <span class="px-2 py-0.5 text-[11px] rounded-md bg-slate-50 text-slate-600">👤 ${escapeHtml(getPersonName(n.assigneeId))}</span>
               </div>
             </div>
           </div>
-          <button onclick="openNodeModal('${n.id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 shrink-0">ערוך</button>
+          <button onclick="openNodeModal('${n.id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 shrink-0">${canEditNode(n) ? 'ערוך' : 'פרטים'}</button>
         </div>
       `;
     }
@@ -730,17 +873,14 @@
       const isFirst = sibIdx <= 0;
       const isLast = sibIdx === -1 || sibIdx >= siblings.length - 1;
 
+      const admin = isAdmin();
+      const dragAttrs = admin ? `draggable="true" data-drag-id="${node.id}" data-parent-id="${node.parentId || ''}" ondragstart="handleDragStart(event, '${node.id}')" ondragover="handleDragOver(event, '${node.id}')" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, '${node.id}')" ondragend="handleDragEnd(event)"` : '';
       return `
-        <div draggable="true" data-drag-id="${node.id}" data-parent-id="${node.parentId || ''}"
-             ondragstart="handleDragStart(event, '${node.id}')"
-             ondragover="handleDragOver(event, '${node.id}')"
-             ondragleave="handleDragLeave(event)"
-             ondrop="handleDrop(event, '${node.id}')"
-             ondragend="handleDragEnd(event)"
+        <div ${dragAttrs}
              class="node-card bg-white rounded-xl border border-slate-200 ${node.completed ? 'opacity-60' : ''} transition-all ${indentCls}">
           <div class="p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3">
             <div class="flex items-start gap-2 min-w-0 flex-1">
-              <span title="גרור לשינוי סדר" class="hidden sm:inline-flex mt-0.5 text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing select-none text-sm px-0.5">⋮⋮</span>
+              ${admin ? `<span title="גרור לשינוי סדר" class="hidden sm:inline-flex mt-0.5 text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing select-none text-sm px-0.5">⋮⋮</span>` : ''}
               ${children.length ? `
                 <button onclick="toggleExpand('${node.id}')" class="mt-0.5 text-slate-400 hover:text-slate-700 text-xs w-5 h-5 flex items-center justify-center rounded hover:bg-slate-100">
                   ${node.expanded ? '▾' : '◂'}
@@ -757,20 +897,24 @@
                   <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${urg.badge}">${urg.label}</span>
                   ${due ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${due.cls}">📅 ${due.label}</span>` : ''}
                   <span class="px-2 py-0.5 text-[11px] rounded-md bg-slate-50 text-slate-600">👤 ${escapeHtml(person)}</span>
+                  ${node.createdBy ? `<span class="px-2 py-0.5 text-[11px] rounded-md bg-slate-50 text-slate-500">נוצר ע״י ${escapeHtml(node.createdBy)}</span>` : ''}
+                  ${node.completed ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-700">✓ הושלם${node.completedBy ? ' ע״י ' + escapeHtml(node.completedBy) : ''}</span>` : ''}
                   ${node.comments && node.comments.length ? `<span class="text-[11px] text-slate-400">💬 ${node.comments.length}</span>` : ''}
                 </div>
               </div>
             </div>
 
             <div class="flex items-center justify-end gap-1 shrink-0 border-t sm:border-t-0 border-slate-100 pt-2 sm:pt-0">
-              <button onclick="moveNodeOrder('${node.id}', -1)" ${isFirst ? 'disabled' : ''} title="הזז למעלה" class="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-25 text-xs">↑</button>
-              <button onclick="moveNodeOrder('${node.id}', 1)" ${isLast ? 'disabled' : ''} title="הזז למטה" class="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-25 text-xs">↓</button>
+              ${admin ? `
+                <button onclick="moveNodeOrder('${node.id}', -1)" ${isFirst ? 'disabled' : ''} title="הזז למעלה" class="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-25 text-xs">↑</button>
+                <button onclick="moveNodeOrder('${node.id}', 1)" ${isLast ? 'disabled' : ''} title="הזז למטה" class="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-25 text-xs">↓</button>
+              ` : ''}
               ${canAddSub ? `
                 <button onclick="quickAddUnder('${node.id}')" title="הוסף ${LEVEL_NAMES[node.level + 1]}" class="px-2 py-1 rounded-lg text-xs font-semibold text-blue-600 hover:bg-blue-50">
                   + ${LEVEL_NAMES[node.level + 1]}
                 </button>
               ` : ''}
-              <button onclick="openNodeModal('${node.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs">ערוך</button>
+              <button onclick="openNodeModal('${node.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs">${canEditNode(node) ? 'ערוך' : 'פרטים'}</button>
             </div>
           </div>
 
@@ -801,6 +945,9 @@
       const urgFilter = state.allTasksUrgency || 'all';
       const projFilter = state.allTasksProject || 'all';
       const includeL2 = !!state.allTasksIncludeL2;
+      const onlyMine = !!state.allTasksOnlyMine;
+      const addedToday = !!state.allTasksAddedToday;
+      const todayStr = todayISO();
       const minLevel = includeL2 ? 2 : 3;
       const rootProjects = state.nodes.filter(n => n.level === 1);
 
@@ -809,6 +956,14 @@
         if (n.level < minLevel) return false;
         if (urgFilter !== 'all' && n.urgency !== urgFilter) return false;
         if (projFilter !== 'all' && getRootProjectId(n) !== projFilter) return false;
+        if (addedToday && (n.createdAt || '').slice(0, 10) !== todayStr) return false;
+        if (onlyMine) {
+          const matchesPersonId = currentAuth.personId && n.assigneeId === currentAuth.personId;
+          const pName = getPersonName(n.assigneeId);
+          const matchesName = currentAuth.name && pName === currentAuth.name;
+          const matchesMe = isAdmin() && n.assigneeId === 'me';
+          if (!matchesPersonId && !matchesName && !matchesMe) return false;
+        }
         return true;
       }).sort((a, b) => {
         const wDiff = URGENCY_META[b.urgency].weight - URGENCY_META[a.urgency].weight;
@@ -840,6 +995,13 @@
               <option value="low" ${urgFilter === 'low' ? 'selected' : ''}>דחיפות נמוכה</option>
             </select>
 
+            <button type="button" onclick="setAllTasksFilter('allTasksOnlyMine', ${!onlyMine})" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${onlyMine ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+              👤 המשימות שלי
+            </button>
+            <button type="button" onclick="setAllTasksFilter('allTasksAddedToday', ${!addedToday})" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${addedToday ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+              ✨ נוסף היום
+            </button>
+
             <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer mr-auto">
               <input type="checkbox" ${includeL2 ? 'checked' : ''} onchange="setAllTasksFilter('allTasksIncludeL2', this.checked)" class="w-4 h-4 rounded border-slate-300 text-blue-600" />
               <span>כלול גם תתי-פרויקטים (רמה 2)</span>
@@ -867,12 +1029,13 @@
                           <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${urg.badge}">${urg.label}</span>
                           ${due ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${due.cls}">📅 ${due.label}</span>` : ''}
                           <span class="px-2 py-0.5 text-[11px] rounded-md bg-slate-50 text-slate-600">👤 ${escapeHtml(getPersonName(n.assigneeId))}</span>
+                          ${n.createdBy ? `<span class="px-2 py-0.5 text-[11px] rounded-md bg-slate-50 text-slate-500">נוצר ע״י ${escapeHtml(n.createdBy)}</span>` : ''}
                         </div>
                       </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0 justify-end">
                       <button onclick="jumpToNode('${n.id}')" class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold">פתח בפרויקט</button>
-                      <button onclick="openNodeModal('${n.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">ערוך</button>
+                      <button onclick="openNodeModal('${n.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">${canEditNode(n) ? 'ערוך' : 'פרטים'}</button>
                     </div>
                   </div>
                 `;
@@ -923,6 +1086,7 @@
                           <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${urg.badge}">${urg.label}</span>
                           ${due ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${due.cls}">📅 ${due.label}</span>` : ''}
                           <span class="px-2 py-0.5 text-[11px] rounded-md bg-slate-50 text-slate-600">👤 ${escapeHtml(getPersonName(n.assigneeId))}</span>
+                          ${n.createdBy ? `<span class="px-2 py-0.5 text-[11px] rounded-md bg-slate-50 text-slate-500">נוצר ע״י ${escapeHtml(n.createdBy)}</span>` : ''}
                         </div>
                       </div>
                     </div>
@@ -964,6 +1128,7 @@
                 <div class="flex items-center gap-2 flex-wrap mt-1.5">
                   <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${urg.badge}">${urg.label}</span>
                   ${due ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${due.cls}">📅 ${due.label}</span>` : ''}
+                  ${n.completed ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-700">✓ הושלם${n.completedBy ? ' ע״י ' + escapeHtml(n.completedBy) : ''}</span>` : ''}
                 </div>
               </div>
             </div>
@@ -1169,6 +1334,7 @@
       if (n) {
         n.completed = !n.completed;
         n.completedAt = n.completed ? new Date().toISOString() : '';
+        n.completedBy = n.completed ? (currentAuth.name || 'אני') : '';
         saveState();
         render();
       }
@@ -1208,50 +1374,57 @@
       const parent = state.nodes.find(n => n.id === parentId);
       if (!parent || parent.level >= 4) return;
       const newId = uid();
-      state.nodes.push({
+      pendingNewNode = {
         id: newId,
         parentId,
         level: parent.level + 1,
-        title: `${LEVEL_NAMES[parent.level + 1]} חדש/ה`,
+        title: '',
+        description: '',
         urgency: 'medium',
         dueDate: '',
         reminderTime: '',
-        assigneeId: 'me',
+        assigneeId: getDefaultAssigneeId(),
         completed: false,
+        createdBy: currentAuth.name || 'אני',
+        createdAt: new Date().toISOString(),
         expanded: true,
         comments: []
-      });
-      parent.expanded = true;
-      saveState();
-      render();
+      };
+      sessionNewNodeIds.add(newId);
       openNodeModal(newId);
     };
 
     window.promptNewRootProject = () => {
+      if (!isAdmin()) return;
       const newId = uid();
-      state.nodes.push({
+      pendingNewNode = {
         id: newId,
         parentId: null,
         level: 1,
-        title: 'פרויקט ראשי חדש',
+        title: '',
+        description: '',
         urgency: 'medium',
         dueDate: '',
         reminderTime: '',
-        assigneeId: 'me',
+        assigneeId: getDefaultAssigneeId(),
         completed: false,
+        createdBy: currentAuth.name || 'אני',
+        createdAt: new Date().toISOString(),
         expanded: true,
         comments: []
-      });
-      state.selectedProjectId = newId;
-      state.activeView = 'tree';
-      saveState();
-      render();
+      };
+      sessionNewNodeIds.add(newId);
       openNodeModal(newId);
     };
 
     /* ---------------- NODE MODAL ---------------- */
+    function getEditingNode() {
+      if (pendingNewNode && pendingNewNode.id === editingNodeId) return pendingNewNode;
+      return state.nodes.find(n => n.id === editingNodeId);
+    }
+
     window.openNodeModal = (id) => {
-      const node = state.nodes.find(n => n.id === id);
+      const node = (pendingNewNode && pendingNewNode.id === id) ? pendingNewNode : state.nodes.find(n => n.id === id);
       if (!node) return;
       editingNodeId = id;
       document.getElementById('modalLevelBadge').textContent = LEVEL_NAMES[node.level];
@@ -1283,7 +1456,25 @@
       const opts = state.people.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
       assigneeSel.innerHTML = opts;
       assigneeSel.value = node.assigneeId || 'me';
-      authorSel.innerHTML = state.people.map(p => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)}</option>`).join('');
+      document.getElementById('modalTitle').placeholder = pendingNewNode ? `הקלד שם ${LEVEL_NAMES[node.level]}...` : '';
+
+      const authorNames = state.people.map(p => p.name);
+      if (currentAuth.name && !authorNames.includes(currentAuth.name)) {
+        authorNames.unshift(currentAuth.name);
+      }
+      authorSel.innerHTML = authorNames.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+      if (currentAuth.name) authorSel.value = currentAuth.name;
+      authorSel.disabled = !isAdmin();
+
+      const canEdit = !!pendingNewNode || canEditNode(node);
+      ['modalTitle', 'modalParent', 'modalDescription', 'modalUrgency', 'modalDueDate', 'modalReminderTime', 'modalAssignee'].forEach(elId => {
+        const el = document.getElementById(elId);
+        if (el) el.disabled = !canEdit;
+      });
+      document.getElementById('deleteNodeBtn').classList.toggle('hidden', !isAdmin() || !!pendingNewNode);
+      document.getElementById('saveNodeModal').classList.toggle('hidden', !canEdit);
+      document.getElementById('modalReadonlyHint').classList.toggle('hidden', canEdit);
+      if (!isAdmin() && node.level > 1) parentWrap.classList.add('hidden');
 
       renderModalComments(node);
       const modal = document.getElementById('nodeModal');
@@ -1313,6 +1504,8 @@
       const modal = document.getElementById('nodeModal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
+      if (pendingNewNode) sessionNewNodeIds.delete(pendingNewNode.id);
+      pendingNewNode = null;
       editingNodeId = null;
     }
 
@@ -1320,7 +1513,8 @@
     document.getElementById('cancelNodeModal').addEventListener('click', closeNodeModal);
 
     document.getElementById('saveNodeModal').addEventListener('click', () => {
-      const node = state.nodes.find(n => n.id === editingNodeId);
+      const isPending = !!(pendingNewNode && pendingNewNode.id === editingNodeId);
+      const node = getEditingNode();
       if (!node) return;
       const t = document.getElementById('modalTitle').value.trim();
       if (!t) { showToast('נא להזין כותרת', 'error'); return; }
@@ -1341,10 +1535,22 @@
       node.dueDate = document.getElementById('modalDueDate').value;
       node.reminderTime = document.getElementById('modalReminderTime').value;
       node.assigneeId = document.getElementById('modalAssignee').value;
+      if (isPending) {
+        state.nodes.push(node);
+        if (node.parentId) {
+          const parent = state.nodes.find(p => p.id === node.parentId);
+          if (parent) parent.expanded = true;
+        } else if (node.level === 1) {
+          state.selectedProjectId = node.id;
+          state.activeView = 'tree';
+        }
+        pendingNewNode = null;
+      }
+      sessionNewNodeIds.delete(node.id);
       saveState();
       closeNodeModal();
       render();
-      showToast('השינויים נשמרו', 'success');
+      showToast(isPending ? 'נוסף בהצלחה' : 'השינויים נשמרו', 'success');
     });
 
     document.getElementById('deleteNodeBtn').addEventListener('click', () => {
@@ -1359,7 +1565,7 @@
     });
 
     document.getElementById('addCommentBtn').addEventListener('click', () => {
-      const node = state.nodes.find(n => n.id === editingNodeId);
+      const node = getEditingNode();
       const input = document.getElementById('commentInput');
       const text = input.value.trim();
       if (!node || !text) return;
@@ -1613,9 +1819,12 @@
       m.classList.add('hidden'); m.classList.remove('flex');
     });
     document.getElementById('doClearBtn').addEventListener('click', () => {
+      if (!isAdmin()) return;
       state.nodes = [];
       state.selectedProjectId = null;
-      saveState();
+      origSaveState();
+      const url = getSheetsUrl();
+      if (url) pushToSheets(url, false, { allowEmpty: true });
       const m = document.getElementById('confirmModal');
       m.classList.add('hidden'); m.classList.remove('flex');
       render();
@@ -1664,16 +1873,71 @@
 
     /* ---------------- GOOGLE SHEETS SYNC ADAPTER ---------------- */
     const SHEETS_URL_KEY = 'taskflow_sheets_url_v1';
-    const APPS_SCRIPT_CODE = `function doGet() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const ACCESS_KEY_STORAGE = 'taskflow_access_key_v1';
+    const APPS_SCRIPT_CODE = `// ===== הגדרות אבטחה =====
+const MAX_FAILS = 30;          // מספר ניסיונות כושלים מצטבר לפני נעילה
+const LOCK_SECONDS = 600;      // משך הנעילה בשניות (10 דקות)
+const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const URGENCIES = ['low', 'medium', 'high'];
+const TASK_HEADER = ['id','parentId','level','title','description','urgency','dueDate','reminderTime','assigneeId','completed','completedAt','completedBy','createdBy','createdAt','expanded'];
+const COMMENT_HEADER = ['id','taskId','author','text','createdAt'];
+const USER_HEADER = ['name','code','role','active','personId'];
+
+// ===== כניסה =====
+// הקוד האישי כבר לא עובר בכתובת (GET). הכול דרך POST.
+function doGet(e) {
+  return jsonResponse_({ ok: false, error: 'USE_POST' });
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: 'BUSY' });
+  }
+  try {
+    const data = JSON.parse(e.postData.contents);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const key = data.key ? String(data.key).trim() : '';
+    const auth = authenticateUser_(ss, key);
+    if (!auth.ok) {
+      return jsonResponse_({ ok: false, error: auth.error });
+    }
+
+    if (data.action === 'pull') {
+      return jsonResponse_(buildPayload_(ss, auth));
+    }
+
+    const tasksSheet = ss.getSheetByName('Tasks');
+    const commentsSheet = ss.getSheetByName('Comments');
+
+    if (auth.role === 'admin') {
+      return handleAdminWrite_(ss, data, auth, tasksSheet, commentsSheet);
+    }
+    return handleMemberWrite_(ss, data, auth, tasksSheet, commentsSheet);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function buildPayload_(ss, auth) {
   const tasks = sheetToObjects(ss.getSheetByName('Tasks'));
   const people = sheetToObjects(ss.getSheetByName('People'));
   const comments = sheetToObjects(ss.getSheetByName('Comments'));
+
   const commentsMap = {};
   comments.forEach(c => {
-    if (!commentsMap[c.taskId]) commentsMap[c.taskId] = [];
-    commentsMap[c.taskId].push({ id: String(c.id), author: String(c.author), text: String(c.text), createdAt: String(c.createdAt) });
+    const tid = String(c.taskId);
+    if (!commentsMap[tid]) commentsMap[tid] = [];
+    commentsMap[tid].push({
+      id: String(c.id),
+      author: String(c.author),
+      text: String(c.text),
+      createdAt: String(c.createdAt)
+    });
   });
+
   const nodes = tasks.map(t => ({
     id: String(t.id),
     parentId: t.parentId ? String(t.parentId) : null,
@@ -1686,31 +1950,359 @@
     assigneeId: String(t.assigneeId || 'me'),
     completed: t.completed === true || String(t.completed).toUpperCase() === 'TRUE',
     completedAt: t.completedAt ? String(t.completedAt) : '',
+    completedBy: t.completedBy ? String(t.completedBy) : '',
+    createdBy: t.createdBy ? String(t.createdBy) : '',
+    createdAt: t.createdAt ? String(t.createdAt) : '',
     expanded: t.expanded === true || String(t.expanded).toUpperCase() === 'TRUE',
     comments: commentsMap[String(t.id)] || []
   }));
-  return ContentService.createTextOutput(JSON.stringify({ ok: true, nodes, people })).setMimeType(ContentService.MimeType.JSON);
+
+  const payload = {
+    ok: true,
+    nodes,
+    people,
+    version: getVersion_(),
+    auth: {
+      name: auth.name,
+      role: auth.role,
+      personId: auth.personId || '',
+      needsSetup: auth.needsSetup
+    }
+  };
+  if (auth.role === 'admin') {
+    payload.users = getUsersList_(ss);
+  }
+  return payload;
 }
 
-function doPost(e) {
-  const data = JSON.parse(e.postData.contents);
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (data.nodes) {
-    const tRows = [['id','parentId','level','title','description','urgency','dueDate','reminderTime','assigneeId','completed','completedAt','expanded']];
-    const cRows = [['id','taskId','author','text','createdAt']];
+// ===== כתיבה של מנהל =====
+function handleAdminWrite_(ss, data, auth, tasksSheet, commentsSheet) {
+  // מניעת דריסה: המנהל חייב לעבוד על הגרסה העדכנית של הגיליון
+  if (Number(data.baseVersion) !== getVersion_()) {
+    return jsonResponse_({ ok: false, error: 'STALE' });
+  }
+
+  // מניעת דריסה של גיליון מלא ברשימה ריקה (אלא אם אושר מפורשות)
+  if (Array.isArray(data.nodes) && data.nodes.length === 0 && !data.allowEmpty && tasksSheet && tasksSheet.getLastRow() > 1) {
+    return jsonResponse_({ ok: false, error: 'Blocked empty overwrite' });
+  }
+
+  // בדיקת משתמשים לפני כל כתיבה: חייב להישאר לפחות מנהל פעיל אחד עם קוד
+  let cleanedUsers = null;
+  if (Array.isArray(data.users)) {
+    cleanedUsers = [];
+    data.users.forEach(u => {
+      if (u.name && u.code) {
+        cleanedUsers.push([
+          String(u.name).trim(),
+          String(u.code).trim(),
+          u.role === 'admin' ? 'admin' : 'member',
+          u.active !== false,
+          String(u.personId || '').trim()
+        ]);
+      }
+    });
+    const hasActiveAdmin = cleanedUsers.some(r => r[2] === 'admin' && r[3] === true);
+    if (!hasActiveAdmin) {
+      return jsonResponse_({ ok: false, error: 'NEED_ADMIN' });
+    }
+  }
+
+  if (Array.isArray(data.nodes)) {
+    const existingMap = {};
+    sheetToObjects(tasksSheet).forEach(et => { existingMap[String(et.id)] = et; });
+    const nowIso = new Date().toISOString();
+
+    const tRows = [TASK_HEADER];
+    const cRows = [COMMENT_HEADER];
     data.nodes.forEach(n => {
-      tRows.push([n.id, n.parentId || '', n.level, n.title, n.description || '', n.urgency, n.dueDate || '', n.reminderTime || '', n.assigneeId || 'me', !!n.completed, n.completedAt || '', !!n.expanded]);
+      const prev = existingMap[String(n.id)];
+      const createdBy = prev ? String(prev.createdBy || '') : (n.createdBy ? String(n.createdBy) : auth.name);
+      const createdAt = prev ? String(prev.createdAt || '') : (n.createdAt ? String(n.createdAt) : nowIso);
+      tRows.push([
+        n.id, n.parentId || '', n.level, n.title, n.description || '',
+        n.urgency || 'medium', n.dueDate || '', n.reminderTime || '', n.assigneeId || 'me',
+        !!n.completed, n.completedAt || '', n.completedBy || '', createdBy, createdAt, !!n.expanded
+      ]);
       (n.comments || []).forEach(c => cRows.push([c.id, n.id, c.author, c.text, c.createdAt]));
     });
-    writeRows(ss.getSheetByName('Tasks'), tRows);
-    writeRows(ss.getSheetByName('Comments'), cRows);
+    writeRows(tasksSheet, tRows);
+    writeRows(commentsSheet, cRows);
   }
-  if (data.people) {
+
+  if (Array.isArray(data.people)) {
     const pRows = [['id','name','contact']];
     data.people.forEach(p => pRows.push([p.id, p.name, p.contact || '']));
     writeRows(ss.getSheetByName('People'), pRows);
   }
-  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+
+  if (cleanedUsers) {
+    let uSheet = ss.getSheetByName('Users');
+    if (!uSheet) uSheet = ss.insertSheet('Users');
+    writeRows(uSheet, [USER_HEADER].concat(cleanedUsers));
+    PropertiesService.getScriptProperties().setProperty('SETUP_DONE', '1');
+  }
+
+  const version = bumpVersion_();
+  return jsonResponse_({ ok: true, role: 'admin', version });
+}
+
+// ===== כתיבה של עובדת =====
+// הרשאות:
+// - סימון ביצוע, הוספת משימות חדשות, הוספת תגובות.
+// - מותר לערוך משימות שהעובדת עצמה יצרה (createdBy === auth.name) כל עוד לא הושלמו.
+// - אין מחיקה ואין עריכת משימות של אחרים.
+function handleMemberWrite_(ss, data, auth, tasksSheet, commentsSheet) {
+  if (!Array.isArray(data.nodes)) {
+    return jsonResponse_({ ok: true, role: 'member', merged: true, version: getVersion_() });
+  }
+
+  const existingTasks = sheetToObjects(tasksSheet);
+  const existingComments = sheetToObjects(commentsSheet);
+  const personIds = new Set(sheetToObjects(ss.getSheetByName('People')).map(p => String(p.id)));
+  const defaultPersonId = (auth.personId && personIds.has(auth.personId)) ? auth.personId : 'me';
+  const incomingMap = {};
+  data.nodes.forEach(n => { if (n && n.id !== undefined) incomingMap[String(n.id)] = n; });
+
+  const existingIds = new Set();
+  const levelMap = {};
+  const mergedTasks = existingTasks.map(et => {
+    const id = String(et.id);
+    existingIds.add(id);
+    levelMap[id] = Number(et.level) || 1;
+    const inc = incomingMap[id];
+    const prevCompleted = et.completed === true || String(et.completed).toUpperCase() === 'TRUE';
+    const createdBy = et.createdBy ? String(et.createdBy) : '';
+    const createdAt = et.createdAt ? String(et.createdAt) : '';
+    const canEditOwn = (createdBy === auth.name) && !prevCompleted;
+
+    let title = String(et.title || '');
+    let description = String(et.description || '');
+    let urgency = String(et.urgency || 'medium');
+    let dueDate = et.dueDate ? String(et.dueDate).slice(0, 10) : '';
+    let reminderTime = String(et.reminderTime || '');
+    let assigneeId = String(et.assigneeId || 'me');
+
+    if (canEditOwn && inc) {
+      if (typeof inc.title === 'string' && inc.title.trim()) {
+        title = inc.title.trim().slice(0, 300);
+      }
+      if (typeof inc.description === 'string') {
+        description = inc.description.slice(0, 5000);
+      }
+      if (URGENCIES.indexOf(inc.urgency) >= 0) {
+        urgency = inc.urgency;
+      }
+      if (inc.dueDate === '' || /^\\d{4}-\\d{2}-\\d{2}$/.test(String(inc.dueDate || ''))) {
+        dueDate = String(inc.dueDate || '');
+      }
+      if (inc.reminderTime === '' || /^\\d{2}:\\d{2}$/.test(String(inc.reminderTime || ''))) {
+        reminderTime = String(inc.reminderTime || '');
+      }
+      if (personIds.has(String(inc.assigneeId))) {
+        assigneeId = String(inc.assigneeId);
+      }
+    }
+
+    let completed = prevCompleted;
+    let completedAt = et.completedAt ? String(et.completedAt) : '';
+    let completedBy = et.completedBy ? String(et.completedBy) : '';
+
+    if (inc && (!!inc.completed !== prevCompleted)) {
+      completed = !!inc.completed;
+      completedAt = completed ? new Date().toISOString() : '';
+      completedBy = completed ? auth.name : '';
+    }
+
+    return [
+      id,
+      et.parentId ? String(et.parentId) : '',
+      Number(et.level) || 1,
+      title,
+      description,
+      urgency,
+      dueDate,
+      reminderTime,
+      assigneeId,
+      completed,
+      completedAt,
+      completedBy,
+      createdBy,
+      createdAt,
+      et.expanded === true || String(et.expanded).toUpperCase() === 'TRUE'
+    ];
+  });
+
+  // משימות חדשות: בדיקות קפדניות + החתמת createdBy/createdAt בשרת לפי הקוד
+  const nowIso = new Date().toISOString();
+  const candidates = data.nodes.filter(n =>
+    n && SAFE_ID.test(String(n.id)) && !existingIds.has(String(n.id)) &&
+    typeof n.title === 'string' && n.title.trim() &&
+    n.parentId && SAFE_ID.test(String(n.parentId))
+  );
+  let progress = true;
+  while (progress && candidates.length) {
+    progress = false;
+    for (let i = candidates.length - 1; i >= 0; i--) {
+      const n = candidates[i];
+      const pid = String(n.parentId);
+      if (levelMap[pid] === undefined) continue;
+      const level = levelMap[pid] + 1;
+      if (level > 4) { candidates.splice(i, 1); continue; }
+      const id = String(n.id);
+      const comp = !!n.completed;
+      levelMap[id] = level;
+      mergedTasks.push([
+        id,
+        pid,
+        level,
+        String(n.title).trim().slice(0, 300),
+        String(n.description || '').slice(0, 5000),
+        URGENCIES.indexOf(n.urgency) >= 0 ? n.urgency : 'medium',
+        /^\\d{4}-\\d{2}-\\d{2}$/.test(String(n.dueDate || '')) ? String(n.dueDate) : '',
+        /^\\d{2}:\\d{2}$/.test(String(n.reminderTime || '')) ? String(n.reminderTime) : '',
+        personIds.has(String(n.assigneeId)) ? String(n.assigneeId) : defaultPersonId,
+        comp,
+        comp ? nowIso : '',
+        comp ? auth.name : '',
+        auth.name,
+        nowIso,
+        true
+      ]);
+      candidates.splice(i, 1);
+      progress = true;
+    }
+  }
+
+  // תגובות: שם הכותבת נקבע בשרת לפי הקוד שלה ולא לפי מה שהדפדפן שלח
+  const taskIds = new Set(mergedTasks.map(r => String(r[0])));
+  const commentIds = new Set();
+  const mergedComments = [];
+  existingComments.forEach(c => {
+    const cid = String(c.id);
+    if (!commentIds.has(cid)) {
+      commentIds.add(cid);
+      mergedComments.push([cid, String(c.taskId), String(c.author), String(c.text), String(c.createdAt)]);
+    }
+  });
+  data.nodes.forEach(n => {
+    if (!n || !taskIds.has(String(n.id))) return;
+    (n.comments || []).forEach(c => {
+      const cid = String(c && c.id);
+      if (c && SAFE_ID.test(cid) && !commentIds.has(cid) && typeof c.text === 'string' && c.text.trim()) {
+        commentIds.add(cid);
+        mergedComments.push([cid, String(n.id), auth.name, c.text.trim().slice(0, 2000), String(c.createdAt || '').slice(0, 40)]);
+      }
+    });
+  });
+
+  writeRows(tasksSheet, [TASK_HEADER].concat(mergedTasks));
+  writeRows(commentsSheet, [COMMENT_HEADER].concat(mergedComments));
+  const version = bumpVersion_();
+  return jsonResponse_({ ok: true, role: 'member', merged: true, version });
+}
+
+// ===== אימות =====
+function authenticateUser_(ss, key) {
+  if (isLocked_()) {
+    return { ok: false, error: 'LOCKED' };
+  }
+  const props = PropertiesService.getScriptProperties();
+  const users = getUsersList_(ss);
+  const activeUsers = users.filter(u => u.active && u.code);
+
+  if (activeUsers.length === 0) {
+    if (props.getProperty('SETUP_DONE')) {
+      return { ok: false, error: 'NO_ACTIVE_USERS' };
+    }
+    return { ok: true, name: 'מנהל', role: 'admin', personId: 'me', needsSetup: true };
+  }
+  if (!props.getProperty('SETUP_DONE')) props.setProperty('SETUP_DONE', '1');
+
+  if (!key) {
+    return { ok: false, error: 'AUTH_REQUIRED' };
+  }
+  const match = activeUsers.find(u => u.code === key);
+  if (!match) {
+    recordFail_();
+    return { ok: false, error: 'INVALID_KEY' };
+  }
+  return { ok: true, name: match.name, role: match.role, personId: match.personId || '', needsSetup: false };
+}
+
+function isLocked_() {
+  return Number(CacheService.getScriptCache().get('authFails') || 0) >= MAX_FAILS;
+}
+
+function recordFail_() {
+  const cache = CacheService.getScriptCache();
+  const n = Number(cache.get('authFails') || 0) + 1;
+  cache.put('authFails', String(n), LOCK_SECONDS);
+  Utilities.sleep(700);
+}
+
+function getUsersList_(ss) {
+  const rows = sheetToObjects(ss.getSheetByName('Users'));
+  return rows.map(u => ({
+    name: String(u.name || '').trim(),
+    code: String(u.code || '').trim(),
+    role: String(u.role || '').toLowerCase() === 'admin' ? 'admin' : 'member',
+    active: String(u.active).toUpperCase() !== 'FALSE',
+    personId: String(u.personId || '').trim()
+  })).filter(u => u.name || u.code);
+}
+
+// ===== גרסאות =====
+function getVersion_() {
+  return Number(PropertiesService.getScriptProperties().getProperty('DATA_VERSION') || 0);
+}
+function bumpVersion_() {
+  const v = getVersion_() + 1;
+  PropertiesService.getScriptProperties().setProperty('DATA_VERSION', String(v));
+  return v;
+}
+
+// ===== כלי עזר =====
+function jsonResponse_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+// הרץ פעם אחת מעורך הסקריפט כדי להפעיל גיבוי יומי אוטומטי
+function setupDailyBackupTrigger() {
+  const exists = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'autoDailyBackup');
+  if (!exists) {
+    ScriptApp.newTrigger('autoDailyBackup').timeBased().everyDays(1).atHour(2).create();
+  }
+}
+
+// חילוץ מנעילה: אם נשארת בלי מנהל פעיל, הרץ פונקציה זו מעורך הסקריפט,
+// ואז היכנס לאפליקציה והגדר מחדש מנהל.
+function resetSetup() {
+  PropertiesService.getScriptProperties().deleteProperty('SETUP_DONE');
+  CacheService.getScriptCache().remove('authFails');
+}
+
+function autoDailyBackup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const folderName = 'גיבויים - ניהול משימות';
+  const folders = DriveApp.getFoldersByName(folderName);
+  const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+
+  const stamp = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyy-MM-dd_HH-mm');
+  const backupName = ss.getName() + ' - גיבוי ' + stamp;
+  DriveApp.getFileById(ss.getId()).makeCopy(backupName, folder);
+
+  const files = [];
+  const iter = folder.getFiles();
+  while (iter.hasNext()) {
+    const f = iter.next();
+    files.push({ file: f, date: f.getDateCreated().getTime() });
+  }
+  if (files.length > 30) {
+    files.sort((a, b) => b.date - a.date);
+    files.slice(30).forEach(item => item.file.setTrashed(true));
+  }
 }
 
 function sheetToObjects(sheet) {
@@ -1729,61 +2321,190 @@ function writeRows(sheet, rows) {
   if (!sheet) return;
   sheet.clearContents();
   if (rows.length) sheet.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
-}`;
+}
+`;
 
     function getSheetsUrl() {
       try { return localStorage.getItem(SHEETS_URL_KEY) || ''; } catch (e) { return ''; }
     }
-    function setSyncDot(status) {
-      const dot = document.getElementById('syncDot');
-      if (!dot) return;
-      dot.className = 'w-2 h-2 rounded-full ' + (status === 'synced' ? 'bg-emerald-500' : status === 'syncing' ? 'bg-amber-400 animate-pulse' : status === 'error' ? 'bg-rose-500' : 'bg-slate-400');
+    function getAccessKey() {
+      try { return localStorage.getItem(ACCESS_KEY_STORAGE) || ''; } catch (e) { return ''; }
     }
+    function setAccessKey(k) {
+      try {
+        if (k) localStorage.setItem(ACCESS_KEY_STORAGE, k);
+        else localStorage.removeItem(ACCESS_KEY_STORAGE);
+      } catch (e) {}
+    }
+
+    // תמיכה בקישור אישי מוכן: #sync=...&key=...
+    (function parseInviteHash() {
+      try {
+        const h = window.location.hash || '';
+        if (h.includes('sync=') || h.includes('key=')) {
+          const params = new URLSearchParams(h.replace(/^#/, ''));
+          const sUrl = params.get('sync');
+          const sKey = params.get('key');
+          if (sUrl) localStorage.setItem(SHEETS_URL_KEY, sUrl);
+          if (sKey) localStorage.setItem(ACCESS_KEY_STORAGE, sKey);
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+          setTimeout(() => showToast('התחברת בהצלחה דרך הקישור האישי', 'success'), 300);
+        }
+      } catch (e) {}
+    })();
 
     let syncTimer = null;
     let isPushing = false;
     let isPulling = false;
     let lastPullTime = 0;
-
-    function isUserEditing() {
-      const modals = ['nodeModal', 'peopleModal', 'syncModal', 'confirmModal'];
-      const anyModalOpen = modals.some(id => {
-        const el = document.getElementById(id);
-        return el && !el.classList.contains('hidden');
-      });
-      if (anyModalOpen) return true;
-      const active = document.activeElement;
-      if (active && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) return true;
-      return false;
-    }
+    let dataVersion = 0;
+    let lastSyncedNodes = [];
+    let hasUnsavedLocalChanges = false;
 
     const origSaveState = saveState;
     saveState = function() {
       origSaveState();
       const url = getSheetsUrl();
       if (!url) return;
+      hasUnsavedLocalChanges = true;
       setSyncDot('syncing');
       clearTimeout(syncTimer);
       syncTimer = setTimeout(() => { syncTimer = null; pushToSheets(url, true); }, 700);
     };
 
-    async function pushToSheets(url, silent = false) {
+    function setSyncDot(status) {
+      const cls = 'w-2 h-2 rounded-full ' + (status === 'synced' ? 'bg-emerald-500' : status === 'syncing' ? 'bg-amber-400 animate-pulse' : status === 'error' ? 'bg-rose-500' : 'bg-slate-400');
+      const dot = document.getElementById('syncDot');
+      const rdot = document.getElementById('refreshSyncDot');
+      if (dot) dot.className = cls;
+      if (rdot) rdot.className = cls;
+    }
+
+    function updateLastSyncLabel() {
+      const el = document.getElementById('refreshTimeLabel');
+      if (!el) return;
+      if (!lastPullTime) { el.textContent = 'רענן'; return; }
+      const mins = Math.floor((Date.now() - lastPullTime) / 60000);
+      if (mins < 1) el.textContent = 'עודכן עכשיו';
+      else if (mins === 1) el.textContent = 'לפני דקה';
+      else el.textContent = `לפני ${mins} דק׳`;
+    }
+    setInterval(updateLastSyncLabel, 15000);
+
+    function clearCachedData(force = false) {
+      if (!getSheetsUrl() && !force) return;
+      state.nodes = [];
+      state.people = state.people.filter(p => p.id === 'me').map(p => ({ id: p.id, name: p.name, contact: '' }));
+      state.selectedProjectId = null;
+      lastSyncedNodes = [];
+      hasUnsavedLocalChanges = false;
+      dataVersion = 0;
+      currentAuth = { name: 'מנותק', role: 'member', personId: '', needsSetup: false };
+      origSaveState();
+      render();
+    }
+
+    function handleAuthInvalidation(msg) {
+      if (!getSheetsUrl()) return;
+      if (hasUnsavedLocalChanges && state.nodes.length > 0) {
+        document.getElementById('authUnsavedWarning').classList.remove('hidden');
+      } else {
+        document.getElementById('authUnsavedWarning').classList.add('hidden');
+        clearCachedData(true);
+      }
+      openAuthModal(msg);
+    }
+
+    function computeLocalDiff(baseNodes, currentNodes) {
+      const baseMap = new Map(baseNodes.map(n => [n.id, n]));
+      const currMap = new Map(currentNodes.map(n => [n.id, n]));
+      const added = currentNodes.filter(n => !baseMap.has(n.id));
+      const deletedIds = new Set(baseNodes.filter(n => !currMap.has(n.id)).map(n => n.id));
+      const modified = [];
+      currentNodes.forEach(n => {
+        const b = baseMap.get(n.id);
+        if (b && JSON.stringify(b) !== JSON.stringify(n)) {
+          modified.push({ base: b, curr: n });
+        }
+      });
+      return { added, deletedIds, modified };
+    }
+
+    function mergeLocalDiffOntoServer(serverNodes, diff) {
+      const merged = serverNodes
+        .filter(sn => !diff.deletedIds.has(sn.id))
+        .map(sn => {
+          const mod = diff.modified.find(m => m.curr.id === sn.id);
+          if (!mod) return sn;
+          // המיזוג שומר על השינויים המקומיים של המנהל ומאחד תגובות חדשות מהשרת
+          const localCommentIds = new Set((mod.curr.comments || []).map(c => c.id));
+          const extraServerComments = (sn.comments || []).filter(c => !localCommentIds.has(c.id) && !(mod.base.comments || []).some(bc => bc.id === c.id));
+          return Object.assign({}, mod.curr, {
+            comments: [...(mod.curr.comments || []), ...extraServerComments]
+          });
+        });
+      const mergedIds = new Set(merged.map(n => n.id));
+      diff.added.forEach(an => {
+        if (!mergedIds.has(an.id)) merged.push(an);
+      });
+      return merged;
+    }
+
+    async function pushToSheets(url, silent = false, extra = {}, retried = false) {
       try {
         isPushing = true;
         setSyncDot('syncing');
+        const payload = Object.assign({
+          key: getAccessKey(),
+          baseVersion: dataVersion,
+          nodes: state.nodes,
+          people: state.people
+        }, extra);
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ nodes: state.nodes, people: state.people })
+          body: JSON.stringify(payload)
         });
         const data = await res.json();
         if (data && data.ok) {
+          if (data.version !== undefined) dataVersion = Number(data.version) || 0;
+          lastSyncedNodes = JSON.parse(JSON.stringify(state.nodes));
+          hasUnsavedLocalChanges = false;
           setSyncDot('synced');
           lastPullTime = Date.now();
-          if (!silent) showToast('הנתונים נשמרו ב-Google Sheets', 'success');
+          updateLastSyncLabel();
+          if (!silent) showToast(retried ? 'מוזגו שינויים מהשרת ונשמר בהצלחה' : 'הנתונים נשמרו ב-Google Sheets', 'success');
+          if (data.merged) {
+            setTimeout(() => pullFromSheets(url, true), 400);
+          }
         } else {
           setSyncDot('error');
-          if (!silent) showToast('שגיאה בשמירה לגיליון', 'error');
+          if (data && (data.error === 'INVALID_KEY' || data.error === 'NO_ACTIVE_USERS')) {
+            handleAuthInvalidation(data.error === 'INVALID_KEY' ? 'קוד הגישה שגוי או לא פעיל. הזן קוד תקין:' : 'אין משתמש פעיל בגיליון.');
+          } else if (data && data.error === 'AUTH_REQUIRED') {
+            openAuthModal('נדרש קוד גישה כדי לשמור שינויים.');
+          } else if (data && data.error === 'STALE' && !retried) {
+            const diff = computeLocalDiff(lastSyncedNodes, state.nodes);
+            const pulled = await pullFromSheets(url, true, { skipRender: true });
+            if (pulled) {
+              state.nodes = mergeLocalDiffOntoServer(state.nodes, diff);
+              origSaveState();
+              render();
+              isPushing = false;
+              await pushToSheets(url, silent, extra, true);
+              return;
+            }
+            showToast('לא ניתן היה לטעון את הגרסה העדכנית. נסה שוב.', 'error');
+          } else if (data && data.error === 'STALE') {
+            showToast('הגיליון עודכן במקביל. נטענת הגרסה העדכנית.', 'error');
+            setTimeout(() => pullFromSheets(url, false), 400);
+          } else if (data && data.error === 'LOCKED') {
+            showToast('יותר מדי ניסיונות כושלים. נסה שוב בעוד כמה דקות.', 'error');
+          } else if (data && data.error === 'NEED_ADMIN') {
+            showToast('חייב להישאר לפחות מנהל פעיל אחד עם קוד.', 'error');
+          } else if (!silent) {
+            showToast('שגיאה בשמירה לגיליון', 'error');
+          }
         }
       } catch (e) {
         setSyncDot('error');
@@ -1793,36 +2514,63 @@ function writeRows(sheet, rows) {
       }
     }
 
-    async function pullFromSheets(url, silent = false) {
-      if (isPulling || isPushing || syncTimer) return;
+    async function pullFromSheets(url, silent = false, opts = {}) {
+      if (isPulling) return false;
+      if (!opts.skipRender && (isPushing || syncTimer)) return false;
       try {
         isPulling = true;
         setSyncDot('syncing');
-        const res = await fetch(url);
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'pull', key: getAccessKey() })
+        });
         const data = await res.json();
         if (data && data.ok && Array.isArray(data.nodes)) {
-          if (silent && isUserEditing()) {
+          if (data.auth) currentAuth = data.auth;
+          if (Array.isArray(data.users)) cachedUsers = data.users;
+          if (silent && !opts.skipRender && isUserEditing()) {
             setSyncDot('synced');
-            return;
+            applyRoleUI();
+            return false;
           }
+          dataVersion = Number(data.version) || 0;
+          lastSyncedNodes = JSON.parse(JSON.stringify(data.nodes));
+          hasUnsavedLocalChanges = false;
           const nodesChanged = data.nodes.length && JSON.stringify(data.nodes) !== JSON.stringify(state.nodes);
           const peopleChanged = Array.isArray(data.people) && data.people.length && JSON.stringify(data.people) !== JSON.stringify(state.people);
-          if (nodesChanged) state.nodes = data.nodes;
+          if (nodesChanged || opts.skipRender) state.nodes = data.nodes;
           if (peopleChanged) state.people = data.people;
-          if (nodesChanged || peopleChanged) {
-            origSaveState();
+          if (!opts.skipRender) {
+            if (nodesChanged || peopleChanged) origSaveState();
             render();
           }
           lastPullTime = Date.now();
+          updateLastSyncLabel();
           setSyncDot('synced');
-          if (!silent) showToast('הנתונים נטענו מ-Google Sheets', 'success');
+          if (!silent && !opts.skipRender) showToast(`הנתונים נטענו (${currentAuth.name})`, 'success');
+          return true;
+        } else if (data && (data.error === 'INVALID_KEY' || data.error === 'NO_ACTIVE_USERS')) {
+          setSyncDot('error');
+          handleAuthInvalidation(data.error === 'INVALID_KEY' ? 'קוד הגישה שגוי או לא פעיל. נסה שוב:' : 'אין משתמש פעיל בגיליון. פנה למנהל.');
+          return false;
+        } else if (data && data.error === 'AUTH_REQUIRED') {
+          setSyncDot('error');
+          openAuthModal('הגיליון מוגן בקוד גישה. הזן את הקוד האישי שלך:');
+          return false;
+        } else if (data && data.error === 'LOCKED') {
+          setSyncDot('error');
+          showToast('יותר מדי ניסיונות כושלים. נסה שוב בעוד כמה דקות.', 'error');
+          return false;
         } else {
           setSyncDot('error');
           if (!silent) showToast('לא התקבלו נתונים תקינים מהגיליון', 'error');
+          return false;
         }
       } catch (e) {
         setSyncDot('error');
         if (!silent) showToast('שגיאה בטעינה מ-Google Sheets', 'error');
+        return false;
       } finally {
         isPulling = false;
       }
@@ -1842,6 +2590,176 @@ function writeRows(sheet, rows) {
     window.addEventListener('focus', autoRefreshIfNeeded);
     setInterval(autoRefreshIfNeeded, 30000);
 
+    /* ---------------- AUTH & SHARING MODALS ---------------- */
+    function openAuthModal(msg) {
+      if (msg) document.getElementById('authModalMsg').textContent = msg;
+      document.getElementById('authKeyInput').value = getAccessKey();
+      const m = document.getElementById('authModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeAuthModal() {
+      const m = document.getElementById('authModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+      document.getElementById('authUnsavedWarning').classList.add('hidden');
+    }
+    document.getElementById('authKeepLocalBtn').addEventListener('click', () => {
+      document.getElementById('authUnsavedWarning').classList.add('hidden');
+      showToast('הנתונים המקומיים נשמרו במכשיר', 'info');
+    });
+    document.getElementById('authClearLocalBtn').addEventListener('click', () => {
+      document.getElementById('authUnsavedWarning').classList.add('hidden');
+      clearCachedData(true);
+      showToast('הנתונים המקומיים נוקו', 'info');
+    });
+    document.getElementById('userRoleBtn').addEventListener('click', () => {
+      openAuthModal('הזן קוד גישה אישי כדי להתחבר או להחליף משתמש:');
+    });
+    document.getElementById('closeAuthModal').addEventListener('click', closeAuthModal);
+    document.getElementById('cancelAuthModal').addEventListener('click', closeAuthModal);
+    document.getElementById('authLoginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const key = document.getElementById('authKeyInput').value.trim();
+      setAccessKey(key);
+      closeAuthModal();
+      const url = getSheetsUrl();
+      if (url) pullFromSheets(url, false);
+    });
+
+    function populateSharePersonSelect() {
+      const sel = document.getElementById('newUserPersonId');
+      if (!sel) return;
+      sel.innerHTML = `<option value="">שיוך לאדם: צור אוטומטית בשם זה</option>` +
+        state.people.map(p => `<option value="${p.id}">שיוך ל: ${escapeHtml(p.name)}</option>`).join('');
+    }
+
+    window.openShareModal = () => {
+      if (!cachedUsers.length && currentAuth.needsSetup) {
+        cachedUsers = [{ name: 'אני', code: genAccessCode(), role: 'admin', active: true, personId: 'me' }];
+      }
+      populateSharePersonSelect();
+      renderShareUsersList();
+      const m = document.getElementById('shareModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    };
+    function closeShareModal() {
+      const m = document.getElementById('shareModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function buildInviteLink(code) {
+      const url = getSheetsUrl();
+      if (!url) return '';
+      const base = window.location.origin + window.location.pathname;
+      return `${base}#sync=${encodeURIComponent(url)}&key=${encodeURIComponent(code)}`;
+    }
+    function renderShareUsersList() {
+      const list = document.getElementById('shareUsersList');
+      if (!cachedUsers.length) {
+        list.innerHTML = `<div class="text-slate-400 text-center py-4">לא הוגדרו משתמשים עדיין. הוסף את עצמך כמנהל ואת העובדים למעלה.</div>`;
+        return;
+      }
+      list.innerHTML = cachedUsers.map((u, idx) => {
+        const linkedName = u.personId ? getPersonName(u.personId) : '';
+        const newLink = u._justRotated ? buildInviteLink(u.code) : '';
+        return `
+          <div class="p-2.5 rounded-xl border border-slate-200 bg-white space-y-2 ${u.active === false ? 'opacity-50' : ''}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap min-w-0">
+                <span class="font-bold text-slate-800">${escapeHtml(u.name)}</span>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${u.role === 'admin' ? 'bg-purple-100 text-purple-700' : 'bg-blue-50 text-blue-700'}">${u.role === 'admin' ? 'מנהל' : 'עובד'}</span>
+                ${linkedName ? `<span class="text-[11px] text-slate-500">👤 ${escapeHtml(linkedName)}</span>` : ''}
+                <span class="font-mono text-[11px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">קוד: ${escapeHtml(u.code)}</span>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button type="button" onclick="copyUserInviteLink(${idx})" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold">העתק קישור אישי</button>
+                <button type="button" onclick="rotateUserCode(${idx})" class="px-2 py-1 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50">החלף קוד</button>
+                <button type="button" onclick="toggleUserActive(${idx})" class="px-2 py-1 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50">${u.active === false ? 'הפעל' : 'השבת'}</button>
+                <button type="button" onclick="removeShareUser(${idx})" class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold">הסר</button>
+              </div>
+            </div>
+            ${newLink ? `
+              <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-900">
+                <span class="truncate max-w-xs font-mono" dir="ltr">${escapeHtml(newLink)}</span>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" onclick="copyUserInviteLink(${idx})" class="px-2.5 py-1 rounded-md bg-emerald-600 text-white font-semibold hover:bg-emerald-700">העתק קישור חדש</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+    window.copyUserInviteLink = (idx) => {
+      const u = cachedUsers[idx];
+      const link = u ? buildInviteLink(u.code) : '';
+      if (!link) { showToast('יש להתחבר קודם ל-Google Sheets', 'error'); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(() => showToast(`הקישור האישי של ${u.name} הועתק`, 'success')).catch(() => fallbackCopy(link));
+      } else { fallbackCopy(link); }
+    };
+    window.rotateUserCode = (idx) => {
+      if (!cachedUsers[idx]) return;
+      cachedUsers[idx].code = genAccessCode();
+      cachedUsers[idx]._justRotated = true;
+      renderShareUsersList();
+      showToast(`נוצר קוד חדש עבור ${cachedUsers[idx].name} — לחץ "שמור" להחלתו בגיליון`, 'info');
+    };
+    window.toggleUserActive = (idx) => {
+      if (!cachedUsers[idx]) return;
+      cachedUsers[idx].active = cachedUsers[idx].active === false;
+      renderShareUsersList();
+    };
+    window.removeShareUser = (idx) => {
+      cachedUsers.splice(idx, 1);
+      renderShareUsersList();
+    };
+    document.getElementById('openShareBtn').addEventListener('click', openShareModal);
+    document.getElementById('closeShareModal').addEventListener('click', closeShareModal);
+    document.getElementById('genUserCodeBtn').addEventListener('click', () => {
+      document.getElementById('newUserCode').value = genAccessCode();
+    });
+    document.getElementById('addUserForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('newUserName').value.trim();
+      const code = document.getElementById('newUserCode').value.trim();
+      const role = document.getElementById('newUserRole').value;
+      let personId = document.getElementById('newUserPersonId').value;
+      if (!name || !code) return;
+      if (cachedUsers.some(u => u.code === code)) { showToast('קוד גישה זה כבר קיים אצל משתמש אחר', 'error'); return; }
+      if (!personId) {
+        const existingPerson = state.people.find(p => p.name === name);
+        if (existingPerson) {
+          personId = existingPerson.id;
+        } else {
+          personId = uid();
+          state.people.push({ id: personId, name, contact: '' });
+          populateSharePersonSelect();
+        }
+      }
+      cachedUsers.push({ name, code, role, active: true, personId, _justRotated: true });
+      document.getElementById('newUserName').value = '';
+      document.getElementById('newUserCode').value = '';
+      renderShareUsersList();
+    });
+    document.getElementById('saveShareUsersBtn').addEventListener('click', async () => {
+      const url = getSheetsUrl();
+      if (!url) return;
+      const myAdmin = cachedUsers.find(u => u.role === 'admin' && u.active !== false);
+      if (!myAdmin) { showToast('חובה להשאיר לפחות מנהל פעיל אחד', 'error'); return; }
+      if (!getAccessKey() || !cachedUsers.some(u => u.code === getAccessKey() && u.role === 'admin')) {
+        setAccessKey(myAdmin.code);
+      }
+      const cleanUsers = cachedUsers.map(({ name, code, role, active, personId }) => ({ name, code, role, active, personId }));
+      await pushToSheets(url, false, { users: cleanUsers });
+      cachedUsers.forEach(u => { delete u._justRotated; });
+      currentAuth.needsSetup = false;
+      closeShareModal();
+      render();
+    });
+
+    document.getElementById('manualRefreshBtn').addEventListener('click', () => {
+      const url = getSheetsUrl();
+      if (url) pullFromSheets(url, false);
+    });
     document.getElementById('openSyncBtn').addEventListener('click', () => {
       document.getElementById('appsScriptCode').value = APPS_SCRIPT_CODE;
       document.getElementById('sheetsUrlInput').value = getSheetsUrl();
@@ -1880,9 +2798,11 @@ function writeRows(sheet, rows) {
     });
     document.getElementById('disconnectSheetsBtn').addEventListener('click', () => {
       try { localStorage.removeItem(SHEETS_URL_KEY); } catch (e) {}
+      setAccessKey('');
+      clearCachedData(true);
       document.getElementById('sheetsUrlInput').value = '';
       setSyncDot('idle');
-      showToast('הסנכרון נותק (חזרה לשמירה מקומית)', 'info');
+      showToast('הסנכרון נותק והנתונים המקומיים נוקו', 'info');
     });
 
     const initialSheetsUrl = getSheetsUrl();
