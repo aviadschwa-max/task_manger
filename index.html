@@ -409,6 +409,60 @@
     let editingNodeId = null;
     let pendingNewNode = null;
     let notifiedKeys = new Set();
+    const SHEETS_URL_KEY = 'taskflow_sheets_url_v1';
+    const ACCESS_KEY_STORAGE = 'taskflow_access_key_v1';
+    let memSheetsUrl = '';
+    let memAccessKey = '';
+    let invitedViaLink = false;
+
+    function getSheetsUrl() {
+      try { return localStorage.getItem(SHEETS_URL_KEY) || memSheetsUrl || ''; } catch (e) { return memSheetsUrl || ''; }
+    }
+    function setSheetsUrl(u) {
+      memSheetsUrl = u || '';
+      try {
+        if (u) localStorage.setItem(SHEETS_URL_KEY, u);
+        else localStorage.removeItem(SHEETS_URL_KEY);
+      } catch (e) {}
+    }
+    function getAccessKey() {
+      try { return localStorage.getItem(ACCESS_KEY_STORAGE) || memAccessKey || ''; } catch (e) { return memAccessKey || ''; }
+    }
+    function setAccessKey(k) {
+      memAccessKey = k || '';
+      try {
+        if (k) localStorage.setItem(ACCESS_KEY_STORAGE, k);
+        else localStorage.removeItem(ACCESS_KEY_STORAGE);
+      } catch (e) {}
+    }
+
+    // תמיכה בקישור אישי מוכן: #sync=...&key=...
+    function parseInviteHash(triggerPull = false) {
+      try {
+        const rawHash = (window.location.hash || '').replace(/^#/, '');
+        const rawSearch = (window.location.search || '').replace(/^\?/, '');
+        const source = (rawHash.includes('sync=') || rawHash.includes('key=')) ? rawHash
+                     : (rawSearch.includes('sync=') || rawSearch.includes('key=')) ? rawSearch : '';
+        if (!source) return false;
+        const params = new URLSearchParams(source);
+        const sUrl = params.get('sync');
+        const sKey = params.get('key');
+        if (sUrl) setSheetsUrl(sUrl.trim());
+        if (sKey) setAccessKey(sKey.trim());
+        invitedViaLink = true;
+        try {
+          const cleanUrl = window.location.pathname + (rawSearch.includes('sync=') || rawSearch.includes('key=') ? '' : window.location.search);
+          history.replaceState(null, '', cleanUrl);
+        } catch (e) {}
+        if (triggerPull && getSheetsUrl()) {
+          setSyncDot('syncing');
+          pullFromSheets(getSheetsUrl(), false);
+        }
+        return true;
+      } catch (e) { return false; }
+    }
+    parseInviteHash(false);
+    window.addEventListener('hashchange', () => parseInviteHash(true));
     let currentAuth = { name: 'טוען...', role: getSheetsUrl() ? 'member' : 'admin', personId: '', needsSetup: false };
     let cachedUsers = [];
     const sessionNewNodeIds = new Set();
@@ -1872,8 +1926,6 @@
     }, 20000);
 
     /* ---------------- GOOGLE SHEETS SYNC ADAPTER ---------------- */
-    const SHEETS_URL_KEY = 'taskflow_sheets_url_v1';
-    const ACCESS_KEY_STORAGE = 'taskflow_access_key_v1';
     const APPS_SCRIPT_CODE = `// ===== הגדרות אבטחה =====
 const MAX_FAILS = 30;          // מספר ניסיונות כושלים מצטבר לפני נעילה
 const LOCK_SECONDS = 600;      // משך הנעילה בשניות (10 דקות)
@@ -2324,58 +2376,7 @@ function writeRows(sheet, rows) {
 }
 `;
 
-    let memSheetsUrl = '';
-    let memAccessKey = '';
-    let invitedViaLink = false;
 
-    function getSheetsUrl() {
-      try { return localStorage.getItem(SHEETS_URL_KEY) || memSheetsUrl || ''; } catch (e) { return memSheetsUrl || ''; }
-    }
-    function setSheetsUrl(u) {
-      memSheetsUrl = u || '';
-      try {
-        if (u) localStorage.setItem(SHEETS_URL_KEY, u);
-        else localStorage.removeItem(SHEETS_URL_KEY);
-      } catch (e) {}
-    }
-    function getAccessKey() {
-      try { return localStorage.getItem(ACCESS_KEY_STORAGE) || memAccessKey || ''; } catch (e) { return memAccessKey || ''; }
-    }
-    function setAccessKey(k) {
-      memAccessKey = k || '';
-      try {
-        if (k) localStorage.setItem(ACCESS_KEY_STORAGE, k);
-        else localStorage.removeItem(ACCESS_KEY_STORAGE);
-      } catch (e) {}
-    }
-
-    // תמיכה בקישור אישי מוכן: #sync=...&key=...
-    function parseInviteHash(triggerPull = false) {
-      try {
-        const rawHash = (window.location.hash || '').replace(/^#/, '');
-        const rawSearch = (window.location.search || '').replace(/^\?/, '');
-        const source = (rawHash.includes('sync=') || rawHash.includes('key=')) ? rawHash
-                     : (rawSearch.includes('sync=') || rawSearch.includes('key=')) ? rawSearch : '';
-        if (!source) return false;
-        const params = new URLSearchParams(source);
-        const sUrl = params.get('sync');
-        const sKey = params.get('key');
-        if (sUrl) setSheetsUrl(sUrl.trim());
-        if (sKey) setAccessKey(sKey.trim());
-        invitedViaLink = true;
-        try {
-          const cleanUrl = window.location.pathname + (rawSearch.includes('sync=') || rawSearch.includes('key=') ? '' : window.location.search);
-          history.replaceState(null, '', cleanUrl);
-        } catch (e) {}
-        if (triggerPull && getSheetsUrl()) {
-          setSyncDot('syncing');
-          pullFromSheets(getSheetsUrl(), false);
-        }
-        return true;
-      } catch (e) { return false; }
-    }
-    parseInviteHash(false);
-    window.addEventListener('hashchange', () => parseInviteHash(true));
 
     let syncTimer = null;
     let isPushing = false;
